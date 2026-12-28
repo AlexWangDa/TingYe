@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace = 'cn.tingye.wakeup'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'cn.tingye.wakeup'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0.0'
+        testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    buildTypes.debug.applicationIdSuffix = ".debug"
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    if (System.getenv('TINGYE_KEYSTORE')) {
+        signingConfigs {
+            localRelease {
+                storeFile = file(System.getenv('TINGYE_KEYSTORE'))
+                storePassword = System.getenv('TINGYE_STORE_PASS')
+                keyAlias = 'tingye'
+                keyPassword = System.getenv('TINGYE_KEY_PASS')
+            }
+        }
+        buildTypes.release.signingConfig = signingConfigs.localRelease
+    }
+
+    lint { abortOnError = true }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.7.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
+}

@@ -1,0 +1,80 @@
+package cn.tingye.wakeup;
+
+import android.media.AudioManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.TextView;
+
+/** Minimal lock-screen controls, opened only by tapping the alarm notification. */
+public final class AlarmActivity extends NightActivity {
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final Runnable tick = this::display;
+    private TextView remaining;
+    private TextView detail;
+
+    @SuppressWarnings("deprecation")
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        MonitorService.Session session = MonitorService.active();
+        if (session == null || session.mode != MonitorService.Mode.RINGING) {
+            finish();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true);
+            setTurnScreenOn(true);
+        } else {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                    | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        }
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setVolumeControlStream(AudioManager.STREAM_ALARM);
+        lake(false);
+        space(body, 12);
+        body.addView(centered("正在唤醒", 30, TEXT, true), line());
+        space(body, 12);
+        remaining = centered("", 15, SUB, false);
+        body.addView(remaining, line());
+        space(body, 26);
+        Button awake = button("我醒了", R.drawable.ic_sun, true, v -> stop(MonitorService.QUIET));
+        awake.setMinHeight(dp(70));
+        awake.setBackground(ripple(GOLD, 35));
+        body.addView(awake, line());
+        space(body, 14);
+        body.addView(button(session.timed ? "关闭定时监听" : "结束监听", R.drawable.ic_stop, false,
+                v -> stop(MonitorService.STOP)), line());
+        space(body, 18);
+        detail = centered("", 14, SUB, false);
+        body.addView(detail, line());
+    }
+
+    private void display() {
+        MonitorService.Session session = MonitorService.active();
+        if (session == null || session.mode != MonitorService.Mode.RINGING || remaining == null) {
+            finish();
+            return;
+        }
+        remaining.setText(getString(R.string.time_left, session.remaining()));
+        detail.setText(session.message.isEmpty() ? "点「我醒了」停铃，30 秒后继续监听" : session.message);
+        ui.postDelayed(tick, 500);
+    }
+
+    private void stop(String action) {
+        MonitorService.command(this, action);
+        finish();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        display();
+    }
+
+    @Override protected void onPause() {
+        ui.removeCallbacks(tick);
+        super.onPause();
+    }
+}

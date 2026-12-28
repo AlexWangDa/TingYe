@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_left">%1$d 秒后自动停铃</string>
+    <string name="sensitivity_value">%1$d / 100</string>
+    <string name="repetitions">%1$d 次</string>
+    <string name="seconds">%1$d 秒</string>
+    <string name="hits">%1$d / %2$d</string>
+    <string name="threshold">黄线为触发音量  ·  %1$d dBFS</string>
+    <string name="selected_music">当前使用　%1$s</string>
+    <string name="volume">%1$d%%</string>
+</resources>
