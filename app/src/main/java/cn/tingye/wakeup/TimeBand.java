@@ -9,7 +9,7 @@ import android.graphics.Shader;
 import android.view.View;
 
 /** Two scales for the same daily window. The large scale always spans one local day. */
-final class TimeBand extends View {
+public final class TimeBand extends View {
     private static final int DAY = 24 * 60;
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -18,19 +18,17 @@ final class TimeBand extends View {
     private final boolean compact;
     private LinearGradient light;
 
+    /** Default schedule for Android Studio previews. */
+    public TimeBand(Context context) {
+        this(context, new ListeningWindow(ListeningWindow.DEFAULT_START, ListeningWindow.DEFAULT_END), false);
+    }
+
     TimeBand(Context context, ListeningWindow window, boolean compact) {
         super(context);
         this.window = window;
         this.compact = compact;
         unit = getResources().getDisplayMetrics().density;
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-    }
-
-    static String length(ListeningWindow window) {
-        int n = (window.end - window.start + DAY) % DAY;
-        String hours = n >= 60 ? (n / 60) + " 小时" : "";
-        if (n % 60 == 0) return hours;
-        return hours + (hours.isEmpty() ? "" : " ") + n % 60 + " 分钟";
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {

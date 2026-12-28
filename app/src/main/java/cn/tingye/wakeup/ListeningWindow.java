@@ -28,8 +28,6 @@ final class ListeningWindow {
 
     String shortLabel() { return time(start) + " – " + time(end); }
 
-    String fullLabel() { return time(start) + " 至 " + (end < start ? "次日 " : "") + time(end); }
-
     private long instant(LocalDate day, int minutes, ZoneId zone, boolean closing) {
         ZonedDateTime value = day.atTime(minutes / 60, minutes % 60).atZone(zone);
         if (closing) value = value.withLaterOffsetAtOverlap();

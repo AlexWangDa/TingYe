@@ -20,10 +20,6 @@ final class Rule {
         thresholdDb = -10 - Math.round(this.sensitivity * 0.4f);
     }
 
-    String summary() {
-        return seconds + " 秒内 " + times + " 次";
-    }
-
     private static int clamp(int value, int lo, int hi) {
         return Math.max(lo, Math.min(hi, value));
     }

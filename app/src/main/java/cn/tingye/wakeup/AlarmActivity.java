@@ -34,16 +34,16 @@ public final class AlarmActivity extends NightActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setVolumeControlStream(AudioManager.STREAM_ALARM);
         lake(false);
-        body.addView(displayTitle("正在唤醒", 30), line());
+        body.addView(displayTitle(getString(R.string.alarm_playing), 30), line());
         space(body, 12);
         remaining = centered("", 15, SUB, false);
         body.addView(remaining, line());
         space(body, 26);
-        Button awake = button("我醒了", R.drawable.ic_sun, true, v -> stop(MonitorService.QUIET));
+        Button awake = button(getString(R.string.awake), R.drawable.ic_sun, true, v -> stop(MonitorService.QUIET));
         awake.setMinHeight(dp(70));
         body.addView(awake, line());
         space(body, 14);
-        body.addView(button(session.timed ? "关闭定时监听" : "结束监听", R.drawable.ic_stop, false,
+        body.addView(button(getString(session.timed ? R.string.disable_schedule : R.string.stop_listening), R.drawable.ic_stop, false,
                 v -> stop(MonitorService.STOP)), line());
         space(body, 18);
         detail = centered("", 14, SUB, false);
@@ -57,7 +57,7 @@ public final class AlarmActivity extends NightActivity {
             return;
         }
         remaining.setText(getString(R.string.time_left, session.remaining()));
-        detail.setText(session.message.isEmpty() ? "点「我醒了」停铃，30 秒后继续监听" : session.message);
+        detail.setText(getString(session.message == 0 ? R.string.awake_hint : session.message));
         ui.postDelayed(tick, 500);
     }
 

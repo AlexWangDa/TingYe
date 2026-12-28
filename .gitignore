@@ -12,3 +12,13 @@ dist/
 *.apks
 *.log
 .DS_Store
+*.apk
+*.aab
+*.idsig
+*.pem
+*.key
+.env
+.env.*
+captures/
+.externalNativeBuild/
+.cxx/

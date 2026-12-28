@@ -47,7 +47,7 @@ public final class MonitorService extends Service implements Microphone.Listener
         ListeningWindow window;
         ListeningWindow.Slot slot;
         Mode mode = Mode.WAITING;
-        String message = "";
+        int message;
         Microphone input;
         long until;
         int rings;
@@ -64,7 +64,7 @@ public final class MonitorService extends Service implements Microphone.Listener
 
     private static Session session;
     private static WeakReference<MonitorService> running = new WeakReference<>(null);
-    private static String failure;
+    private static int failure;
     static boolean busy() { return session != null && session.mode != Mode.WAITING; }
     static boolean recheckWindow() {
         MonitorService service = running.get();
@@ -73,9 +73,9 @@ public final class MonitorService extends Service implements Microphone.Listener
         return true;
     }
     static Session active() { return session; }
-    static String takeFailure() {
-        String reason = failure;
-        failure = null;
+    static int takeFailure() {
+        int reason = failure;
+        failure = 0;
         return reason;
     }
 
@@ -90,6 +90,7 @@ public final class MonitorService extends Service implements Microphone.Listener
     private final Runnable resume = this::listen;
     private final Runnable renew = this::holdCpu;
     private final Runnable edgeReached = this::syncClock;
+    private Context labels;
     private Preferences prefs;
     private NotificationManager notices;
     private NightHistory history;
@@ -105,20 +106,38 @@ public final class MonitorService extends Service implements Microphone.Listener
         history = new NightHistory(this);
         notices = getSystemService(NotificationManager.class);
         vibration = getSystemService(Vibrator.class);
-        NotificationChannel background = new NotificationChannel(CHANNEL_LISTEN, "监听状态",
+        prepareChannels();
+    }
+
+    private void prepareChannels() {
+        labels = AppLanguage.localized(this);
+        NotificationChannel background = new NotificationChannel(CHANNEL_LISTEN, labels.getString(R.string.listen_channel),
                 NotificationManager.IMPORTANCE_LOW);
-        background.setDescription("显示麦克风状态，随时停止监听");
+        background.setDescription(labels.getString(R.string.listen_description));
         background.setShowBadge(false);
         background.setSound(null, null);
         notices.createNotificationChannel(background);
-        NotificationChannel alarm = new NotificationChannel(CHANNEL_ALARM, "唤醒提醒",
+        NotificationChannel alarm = new NotificationChannel(CHANNEL_ALARM, labels.getString(R.string.alarm_channel),
                 NotificationManager.IMPORTANCE_HIGH);
-        alarm.setDescription("音乐响起时，可从通知停止音乐或结束监听");
+        alarm.setDescription(labels.getString(R.string.alarm_description));
         // MediaPlayer handles the sound exactly once on the alarm stream.
         alarm.setSound(null, null);
         alarm.enableVibration(false);
         alarm.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         notices.createNotificationChannel(alarm);
+    }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        languageChanged();
+    }
+
+    static void languageChanged() {
+        MonitorService service = running.get();
+        if (service == null || session == null) return;
+        // Keep recorder, playback, wake lock and counters intact during a language switch.
+        service.prepareChannels();
+        service.refresh();
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -138,9 +157,9 @@ public final class MonitorService extends Service implements Microphone.Listener
     }
 
     private void begin() {
-        failure = null;
+        failure = 0;
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            failure = "请允许使用麦克风后重试";
+            failure = R.string.mic_required;
             stopSelf();
             return;
         }
@@ -169,7 +188,7 @@ public final class MonitorService extends Service implements Microphone.Listener
             }
             syncClock();
         } catch (RuntimeException cannotStart) {
-            failure = "无法启动监听，请回到应用前台并检查麦克风权限";
+            failure = R.string.service_start_failed;
             finishSession(false);
         }
     }
@@ -204,7 +223,7 @@ public final class MonitorService extends Service implements Microphone.Listener
         } else if (!shouldListen && session.mode != Mode.WAITING) {
             releaseNight(true);
             session.mode = Mode.WAITING;
-            session.message = "";
+            session.message = 0;
             refresh();
         } else {
             refresh();
@@ -229,7 +248,7 @@ public final class MonitorService extends Service implements Microphone.Listener
         if (!withinWindow()) return;
         main.removeCallbacks(resume);
         session.mode = Mode.CONNECTING;
-        session.message = "";
+        session.message = 0;
         session.input = new Microphone(this, session.rule, false, this);
         session.input.restrictTo(session.slot);
         session.input.start();
@@ -249,20 +268,20 @@ public final class MonitorService extends Service implements Microphone.Listener
     @Override public void healthChanged(Microphone source, Microphone.Health status) {
         if (session == null || session.input != source) return;
         if (status == Microphone.Health.NO_PERMISSION) {
-            failure = "麦克风权限已关闭，监听已结束";
+            failure = R.string.mic_revoked;
             history.interrupted(session.start);
             finishSession(true);
             return;
         }
         if (status == Microphone.Health.READY) {
             session.mode = Mode.LISTENING;
-            session.message = "";
+            session.message = 0;
         } else {
             if (session.mode != Mode.INTERRUPTED) history.interrupted(session.start);
             session.mode = Mode.INTERRUPTED;
             session.message = status == Microphone.Health.MUTED
-                    ? "收不到声音，请检查麦克风开关或通话状态"
-                    : "麦克风暂不可用，正在自动重试";
+                    ? R.string.mic_muted
+                    : R.string.mic_retry;
         }
         refresh();
     }
@@ -275,7 +294,7 @@ public final class MonitorService extends Service implements Microphone.Listener
         session.input = null;
         session.mode = Mode.RINGING;
         session.rings++;
-        session.message = "";
+        session.message = 0;
         history.triggered(session.start);
         long duration = prefs.ringSeconds() * 1000L;
         session.until = SystemClock.elapsedRealtime() + duration;
@@ -304,7 +323,7 @@ public final class MonitorService extends Service implements Microphone.Listener
         if (session == null || session.mode != Mode.RINGING || !withinWindow()) return;
         stopPlayback();
         session.mode = Mode.REST;
-        session.message = "";
+        session.message = 0;
         session.until = SystemClock.elapsedRealtime() + REST_SECONDS * 1000L;
         main.postDelayed(resume, REST_SECONDS * 1000L);
         refresh();
@@ -397,34 +416,34 @@ public final class MonitorService extends Service implements Microphone.Listener
         String body;
         switch (session.mode) {
             case WAITING:
-                title = session.timed ? "定时待机 · 麦克风已关闭" : "正在连接麦克风";
-                body = session.timed ? "每天 " + session.window.fullLabel() + " 监听" : "声音仅在本机处理";
+                title = labels.getString(session.timed ? R.string.standby_notice : R.string.connecting);
+                body = session.timed ? labels.getString(R.string.listen_daily, Labels.window(labels, session.window)) : labels.getString(R.string.processed_here);
                 break;
             case LISTENING:
-                title = "正在监听";
-                body = "较大声响达到 " + session.rule.summary() + " 时响铃"
-                        + (session.timed ? " · " + ListeningWindow.time(session.window.end) + " 结束" : "");
+                title = labels.getString(R.string.listening);
+                body = labels.getString(R.string.notice_rule, Labels.rule(labels, session.rule))
+                        + (session.timed ? " · " + labels.getString(R.string.notice_end, ListeningWindow.time(session.window.end)) : "");
                 break;
             case INTERRUPTED:
-                title = "监听暂时中断";
-                body = session.message;
+                title = labels.getString(R.string.interrupted);
+                body = labels.getString(session.message);
                 break;
             case RINGING:
-                title = "正在唤醒";
-                body = "已暂停监听";
+                title = labels.getString(R.string.alarm_playing);
+                body = labels.getString(R.string.listen_paused);
                 break;
             case REST:
-                title = "音乐已停止";
-                body = REST_SECONDS + " 秒后自动恢复监听";
+                title = labels.getString(R.string.music_stopped);
+                body = labels.getResources().getQuantityString(R.plurals.notice_resume, REST_SECONDS, REST_SECONDS);
                 break;
             default:
-                title = "正在连接麦克风";
-                body = "声音仅在本机处理";
+                title = labels.getString(R.string.connecting);
+                body = labels.getString(R.string.processed_here);
         }
         Notification.Builder n = notice(false).setContentTitle(title).setContentText(body);
-        if (session.mode == Mode.RINGING) n.addAction(action("我醒了", QUIET));
-        if (session.mode == Mode.REST) n.addAction(action("立即恢复", RESUME));
-        return n.addAction(action(session.timed ? "关闭定时监听" : "结束监听", STOP)).build();
+        if (session.mode == Mode.RINGING) n.addAction(action(labels.getString(R.string.awake), QUIET));
+        if (session.mode == Mode.REST) n.addAction(action(labels.getString(R.string.resume_short), RESUME));
+        return n.addAction(action(labels.getString(session.timed ? R.string.disable_schedule : R.string.stop_listening), STOP)).build();
     }
 
     @SuppressLint("MissingPermission") // A user can disable notifications without disabling the microphone service.
@@ -433,16 +452,16 @@ public final class MonitorService extends Service implements Microphone.Listener
         try {
             notices.notify(ONGOING, ongoingNotification());
             if (session.mode == Mode.RINGING) {
-                String body = session.message;
+                String body = session.message == 0 ? "" : labels.getString(session.message);
                 if (body.isEmpty()) {
                     body = getSystemService(AudioManager.class).getStreamVolume(AudioManager.STREAM_ALARM) == 0
-                            ? "闹钟音量为零，请检查声音设置"
-                            : "点「我醒了」停铃，稍后自动继续监听";
+                            ? labels.getString(R.string.silent_notice)
+                            : labels.getString(R.string.awake_notice);
                 }
-                notices.notify(ALERT, notice(true).setContentTitle("听夜 · 唤醒提醒")
+                notices.notify(ALERT, notice(true).setContentTitle(labels.getString(R.string.alarm_title))
                         .setContentText(body)
-                        .addAction(action("我醒了", QUIET))
-                        .addAction(action(session.timed ? "关闭定时监听" : "结束监听", STOP)).build());
+                        .addAction(action(labels.getString(R.string.awake), QUIET))
+                        .addAction(action(labels.getString(session.timed ? R.string.disable_schedule : R.string.stop_listening), STOP)).build());
             }
         } catch (SecurityException disabled) {
             // Playback and the in-app stop button remain usable.

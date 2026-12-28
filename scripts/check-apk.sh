@@ -17,6 +17,7 @@ from hashlib import sha256
 from pathlib import Path
 from subprocess import check_output
 from zipfile import ZipFile
+from xml.etree import ElementTree
 import re, sys
 
 apk, aapt, project = map(Path, sys.argv[1:])
@@ -25,8 +26,8 @@ def check(ok, message):
         raise SystemExit(message)
 info = check_output([aapt, 'dump', 'badging', apk], text=True)
 for item in ["package: name='cn.tingye.wakeup'", "sdkVersion:'26'",
-             "targetSdkVersion:'36'", "application-label:'听夜'",
-             "versionCode='2'", "versionName='1.1.0'"]:
+             "targetSdkVersion:'36'", "application-label:'TingYe'", "application-label-zh:'听夜'",
+             "versionCode='3'", "versionName='1.2.0'"]:
     check(item in info, '缺少发布标记 ' + item)
 check('application-debuggable' not in info, '发布包允许调试')
 permissions = set(re.findall(r"uses-permission[^:]*: name='([^']+)'", info))
@@ -35,11 +36,25 @@ needed = {'android.permission.' + p for p in (
     'FOREGROUND_SERVICE_MICROPHONE', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK',
     'WAKE_LOCK', 'VIBRATE', 'SCHEDULE_EXACT_ALARM', 'RECEIVE_BOOT_COMPLETED')}
 check(needed == permissions, '请检查权限变化 ' + repr(needed ^ permissions))
+def resources(folder):
+    tree = ElementTree.parse(project / 'app/src/main/res' / folder / 'strings.xml')
+    result = {}
+    for entry in tree.getroot():
+        key = (entry.tag, entry.attrib['name'])
+        check(key not in result, '重复的翻译 ' + str(key))
+        values = [e.text for e in entry] if len(entry) else [entry.text]
+        signatures = [sorted(re.findall(r'%\d+\$[ds]', value)) for value in values]
+        check(all(x == signatures[0] for x in signatures), '复数格式不一致 ' + str(key))
+        result[key] = signatures[0]
+    return result
+
+check(resources('values') == resources('values-zh'), '请检查中英文资源和格式占位符')
 with ZipFile(apk) as z:
     check(z.testzip() is None, '安装包文件损坏')
-    for name in ('assets/NotoSerifSC-SemiBold.ttf','assets/OFL.txt'):
+    for name in ('assets/NotoSerifSC-SemiBold.ttf','assets/OFL.txt', 'assets/LICENSE.txt'):
         check(z.read(name) == (project / 'app/src/main' / name).read_bytes(),
               '内置字形或授权说明不一致 ' + name)
+    check(z.read('assets/LICENSE.txt') == (project / 'LICENSE').read_bytes(), 'MIT 许可证不一致')
     audio = [e for e in z.infolist() if e.filename.endswith('.ogg')]
     check(len(audio) == 12, '内置铃声数量不符')
     check(all(e.compress_type == 0 for e in audio), '铃声需支持 openRawResourceFd')

@@ -33,27 +33,27 @@ public final class RulesActivity extends MicActivity implements Microphone.Liste
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         if (MonitorService.busy()) {
-            toast("如需更改规则，请先结束监听");
+            toast(getString(R.string.stop_to_edit));
             finish();
             return;
         }
         autoTest = saved == null && getIntent().getBooleanExtra(TEST, false);
         rule = preferences.rule();
-        page("触发规则");
-        toolbar.addView(link("恢复默认", 0, v -> change(Rule.DEFAULT)));
+        page(getString(R.string.trigger_rules));
+        toolbar.addView(link(getString(R.string.reset), 0, v -> change(Rule.DEFAULT)));
         reviewPanel();
         space(body, 18);
-        body.addView(heading("满足以下条件才响铃"));
+        body.addView(heading(getString(R.string.rule_heading)));
         space(body, 11);
         LinearLayout controls = card();
-        controls.addView(stepper("触发次数", true), line());
+        controls.addView(stepper(getString(R.string.trigger_count), true), line());
         divider(controls, 16);
-        controls.addView(stepper("时间范围", false), line());
+        controls.addView(stepper(getString(R.string.trigger_window), false), line());
         divider(controls, 16);
         LinearLayout sensitivityPanel = vertical();
         sensitivityPanel.setPadding(dp(16), dp(14), dp(16), dp(15));
         LinearLayout sensitivityRow = horizontal();
-        sensitivityRow.addView(text("灵敏度", 16, TEXT, false), weight());
+        sensitivityRow.addView(text(getString(R.string.sensitivity), 16, TEXT, false), weight());
         sensitivity = text("", 15, ACCENT, true);
         sensitivityRow.addView(sensitivity);
         sensitivityPanel.addView(sensitivityRow, line());
@@ -62,7 +62,7 @@ public final class RulesActivity extends MicActivity implements Microphone.Liste
         slider.setProgress(rule.sensitivity);
         slider.setPadding(dp(9), 0, dp(9), 0);
         slider.setMinimumHeight(dp(48));
-        slider.setContentDescription("灵敏度，调高更容易触发");
+        slider.setContentDescription(getString(R.string.sensitivity_access));
         slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
                 if (fromUser) change(new Rule(rule.times, rule.seconds, progress));
@@ -72,17 +72,17 @@ public final class RulesActivity extends MicActivity implements Microphone.Liste
         });
         sensitivityPanel.addView(slider, new LinearLayout.LayoutParams(MATCH, dp(50)));
         LinearLayout keys = horizontal();
-        keys.addView(text("低 · 更难触发", 13, MUTED, false), weight());
-        TextView high = text("高 · 更易触发", 13, MUTED, false);
+        keys.addView(text(getString(R.string.less_sensitive), 13, MUTED, false), weight());
+        TextView high = text(getString(R.string.more_sensitive), 13, MUTED, false);
         high.setGravity(Gravity.END);
         keys.addView(high, weight());
         sensitivityPanel.addView(keys, line());
         controls.addView(sensitivityPanel, line());
         body.addView(controls, line());
         space(body, 17);
-        body.addView(paragraph("每次声响超过黄线约 0.24 秒才计数。音量降下来至少 0.4 秒后，才会计下一次。超出时间范围的次数会自动清除。"));
+        body.addView(paragraph(getString(R.string.counting_hint)));
         space(body, 10);
-        body.addView(paragraph("如果说话也被频繁计数，请降低灵敏度。若测试时很难达到黄线，请调高灵敏度。修改自动保存。"));
+        body.addView(paragraph(getString(R.string.adjust_hint)));
         showRule();
         displayTest();
     }
@@ -102,7 +102,7 @@ public final class RulesActivity extends MicActivity implements Microphone.Liste
         LinearLayout panel = card();
         panel.setPadding(dp(16), dp(16), dp(16), dp(16));
         LinearLayout head = horizontal();
-        head.addView(heading("声音测试"), weight());
+        head.addView(heading(getString(R.string.sound_test)), weight());
         count = text("", 16, ACCENT, true);
         head.addView(count);
         panel.addView(head, line());
@@ -116,7 +116,7 @@ public final class RulesActivity extends MicActivity implements Microphone.Liste
         feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         panel.addView(feedback, line());
         space(panel, 13);
-        test = button("开始测试", R.drawable.ic_mic, false, v -> {
+        test = button(getString(R.string.start_test), R.drawable.ic_mic, false, v -> {
             if (input != null) stopTest();
             else requestMic(false);
         });
@@ -132,9 +132,9 @@ public final class RulesActivity extends MicActivity implements Microphone.Liste
         outer.addView(label, stacked ? line() : weight());
         LinearLayout buttons = horizontal();
         buttons.setGravity(Gravity.CENTER);
-        ImageButton minus = iconButton(R.drawable.ic_minus, "减少" + title, ACCENT,
+        ImageButton minus = iconButton(R.drawable.ic_minus, getString(R.string.decrease_setting, title), ACCENT,
                 v -> adjust(isCount, -1));
-        ImageButton plus = iconButton(R.drawable.ic_plus, "增加" + title, ACCENT,
+        ImageButton plus = iconButton(R.drawable.ic_plus, getString(R.string.increase_setting, title), ACCENT,
                 v -> adjust(isCount, 1));
         roundButton(minus, NEST, 33);
         roundButton(plus, NEST, 33);
@@ -165,7 +165,7 @@ public final class RulesActivity extends MicActivity implements Microphone.Liste
     private void showRule() {
         sensitivity.setText(getString(R.string.sensitivity_value, rule.sensitivity));
         if (slider.getProgress() != rule.sensitivity) slider.setProgress(rule.sensitivity);
-        times.setText(getString(R.string.repetitions, rule.times));
+        times.setText(getResources().getQuantityString(R.plurals.repetitions, rule.times, rule.times));
         seconds.setText(getString(R.string.seconds, rule.seconds));
         enabled(downCount, rule.times > Rule.MIN_COUNT);
         enabled(upCount, rule.times < Rule.MAX_COUNT);
@@ -200,21 +200,21 @@ public final class RulesActivity extends MicActivity implements Microphone.Liste
 
     private void displayTest() {
         if (input == null) {
-            feedback.setText("把手机放在床边，间隔一秒说几声“啊”，看看计数有没有变化。测试不会响铃。");
+            feedback.setText(getString(R.string.test_explanation));
             feedback.setTextColor(SUB);
             count.setText(getString(R.string.hits, 0, rule.times));
             count.setTextColor(ACCENT);
             meter.display(-100, rule.thresholdDb);
-            label(test, "开始测试", R.drawable.ic_mic, ACCENT);
+            label(test, getString(R.string.start_test), R.drawable.ic_mic, ACCENT);
         } else {
-            label(test, "停止测试", R.drawable.ic_stop, ACCENT);
+            label(test, getString(R.string.stop_test), R.drawable.ic_stop, ACCENT);
         }
     }
 
     private void refresh() {
         if (MonitorService.busy()) {
             stopTest();
-            toast("已到设定时间，正式监听已开始");
+            toast(getString(R.string.schedule_started));
             finish();
             return;
         }
@@ -234,19 +234,19 @@ public final class RulesActivity extends MicActivity implements Microphone.Liste
             case READY:
                 if (met) {
                     color = MINT;
-                    message = "已达到规则。正式监听时会播放音乐，本次测试不会响铃。";
+                    message = getString(R.string.test_success);
                 } else if (input.waitingForQuiet()) {
-                    message = "已计入一次。停顿一下再发声，持续一声只算一次。";
+                    message = getString(R.string.test_one);
                 } else {
-                    message = "正在测试，不会响铃。请分开说几声“啊”，观察计数。";
+                    message = getString(R.string.test_in_progress);
                 }
                 break;
             case MUTED:
             case UNAVAILABLE:
                 color = GOLD;
-                message = "收不到声音，请检查麦克风开关，或关闭占用麦克风的应用。";
+                message = getString(R.string.test_unavailable);
                 break;
-            default: message = "正在连接麦克风…";
+            default: message = getString(R.string.test_connecting);
         }
         if (!message.contentEquals(feedback.getText())) {
             feedback.setTextColor(color);
@@ -258,7 +258,7 @@ public final class RulesActivity extends MicActivity implements Microphone.Liste
     @Override public void healthChanged(Microphone source, Microphone.Health state) {
         if (source == input && state == Microphone.Health.NO_PERMISSION) {
             stopTest();
-            toast("麦克风权限已关闭");
+            toast(getString(R.string.mic_disabled));
         }
     }
 

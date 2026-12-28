@@ -89,7 +89,7 @@ public class AndroidUiTest {
             assertNull(MonitorService.active());
             assertEquals("听夜", a.getString(R.string.app_name));
             assertNotNull(a.getWindow().getDecorView().findViewWithTag("start"));
-            assertEquals("22:00 至 次日 07:00", new Preferences(a).window().fullLabel());
+            assertEquals("22:00 至 次日 07:00", Labels.window(a, new Preferences(a).window()));
             assertNotNull(find(a, "开启定时监听"));
             assertNotNull(find(a, "声音测试"));
             tap(a, "监听时段");
@@ -144,7 +144,7 @@ public class AndroidUiTest {
             dialog.getButton(Dialog.BUTTON_POSITIVE).performClick();
             shadowOf(main).idle();
             tap(a, "保存设置");
-            assertEquals("23:37 至 次日 08:12", p.window().fullLabel());
+            assertEquals("23:37 至 次日 08:12", Labels.window(a, p.window()));
             assertFalse(p.armed());
         }
     }
@@ -186,16 +186,16 @@ public class AndroidUiTest {
         try (var ac = Robolectric.buildActivity(MusicActivity.class).setup()) {
             MusicActivity a = ac.get();
             TrackLibrary t = new TrackLibrary(a);
-            assertEquals("晨光钢琴", t.selected().title);
+            assertEquals("晨光钢琴", t.selected().title(a));
             tap(a, "自然声音");
             tap(a, "山涧溪流");
-            assertEquals("山涧溪流", t.selected().title);
+            assertEquals("山涧溪流", t.selected().title(a));
             tap(a, "清亮旋律");
             tap(a, "晨间木琴");
-            assertEquals("晨间木琴", t.selected().title);
+            assertEquals("晨间木琴", t.selected().title(a));
             tap(a, "轻柔乐器");
             tap(a, "月光竖琴");
-            assertEquals("月光竖琴", t.selected().title);
+            assertEquals("月光竖琴", t.selected().title(a));
             tap(a, "6 秒渐强");
             assertFalse(new Preferences(a).gradual());
             tap(a, "我的");
@@ -215,16 +215,16 @@ public class AndroidUiTest {
         try (var ac = Robolectric.buildActivity(RulesActivity.class).setup()) {
             RulesActivity a = ac.get();
             Preferences p = new Preferences(a);
-            assertEquals("10 秒内 3 次", p.rule().summary());
+            assertEquals("10 秒内 3 次", Labels.rule(a, p.rule()));
             tap(a, "增加触发次数");
             tap(a, "增加时间范围");
-            assertEquals("15 秒内 4 次", p.rule().summary());
+            assertEquals("15 秒内 4 次", Labels.rule(a, p.rule()));
             tap(a, "减少时间范围");
             tap(a, "减少时间范围");
             assertEquals(5, p.rule().seconds);
             assertFalse(find(a, "减少时间范围").isEnabled());
             tap(a, "恢复默认");
-            assertEquals("10 秒内 3 次", p.rule().summary());
+            assertEquals("10 秒内 3 次", Labels.rule(a, p.rule()));
             assertNull(MonitorService.active());
         }
     }
@@ -263,7 +263,7 @@ public class AndroidUiTest {
                     new Intent(svc, MonitorService.class).setAction(MonitorService.START), 0, 1);
             assertNull(MonitorService.active());
             assertFalse(p.armed());
-            assertTrue(MonitorService.takeFailure().contains("麦克风"));
+            assertTrue(svc.getString(MonitorService.takeFailure()).contains("麦克风"));
         } finally {
             denied.destroy();
         }
@@ -275,7 +275,7 @@ public class AndroidUiTest {
             MonitorService svc = sc.get();
             svc.onStartCommand(
                     new Intent(svc, MonitorService.class).setAction(MonitorService.START), 0, 2);
-            assertNull(MonitorService.takeFailure());
+            assertEquals(0, MonitorService.takeFailure());
             assertNotNull(MonitorService.active());
             assertTrue(p.armed());
             assertSame(MonitorService.Mode.WAITING, MonitorService.active().mode);
@@ -348,5 +348,180 @@ public class AndroidUiTest {
         ScheduleReceiver.disarm(app);
         assertTrue(fake.getScheduledAlarms().isEmpty());
         assertNull(MonitorService.active());
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h760dp-normal-port-xxhdpi")
+    public void englishHomeAndLanguageChooser() {
+        try (var ac = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity a = ac.get();
+            assertEquals("TingYe", a.getString(R.string.app_name));
+            assertNotNull(find(a, "Enable schedule"));
+            assertNotNull(find(a, "Sound test"));
+            assertNotNull(find(a, "Sleep well"));
+            assertEquals("22:00 to 07:00 next day", Labels.window(a, new Preferences(a).window()));
+            assertEquals("3 in 10 s", Labels.rule(a, Rule.DEFAULT));
+            assertEquals("9 h", Labels.duration(a, new Preferences(a).window()));
+            assertEquals("1 h 5 min", Labels.duration(a, new ListeningWindow(0, 65)));
+            assertEquals("3 min", Labels.duration(a, new ListeningWindow(12, 15)));
+            assertEquals(0, AppLanguage.selection(a));
+            tap(a, "Language");
+            android.app.AlertDialog dialog = (android.app.AlertDialog) ShadowDialog.getLatestDialog();
+            assertTrue(dialog.isShowing());
+            android.widget.ListView choices = dialog.getListView();
+            assertEquals(3, choices.getCount());
+            assertEquals("System default", choices.getItemAtPosition(0));
+            assertEquals("简体中文", choices.getItemAtPosition(1));
+            assertEquals("English", choices.getItemAtPosition(2));
+            assertEquals(0, choices.getCheckedItemPosition());
+            dialog.dismiss();
+            assertNull(MonitorService.active());
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h760dp-normal-port-xxhdpi")
+    public void englishEditorsGuideAndLicense() {
+        try (var ac = Robolectric.buildActivity(ScheduleActivity.class).setup()) {
+            ScheduleActivity a = ac.get();
+            assertNotNull(find(a, "End, 07:00 next day"));
+            assertNotNull(find(a, "Use daily schedule"));
+            assertNotNull(find(a, "Save settings"));
+        }
+        try (var ac = Robolectric.buildActivity(RulesActivity.class).setup()) {
+            RulesActivity a = ac.get();
+            tap(a, "Increase Loud sounds");
+            assertEquals("4 in 10 s", Labels.rule(a, new Preferences(a).rule()));
+            tap(a, "Reset");
+            assertEquals("3 in 10 s", Labels.rule(a, new Preferences(a).rule()));
+            assertNotNull(find(a, "Start test"));
+        }
+        try (var ac = Robolectric.buildActivity(GuideActivity.class).setup()) {
+            GuideActivity a = ac.get();
+            assertNotNull(find(a, "Sleep and safety"));
+            assertNotNull(find(a, "© 2026 AlexWangDa"));
+            tap(a, "Open source licenses");
+            android.app.AlertDialog dialog = (android.app.AlertDialog) ShadowDialog.getLatestDialog();
+            TextView notice = dialog.findViewById(android.R.id.message);
+            assertTrue(notice.getText().toString().contains("Copyright (c) 2026 AlexWangDa"));
+            dialog.dismiss();
+        }
+        try (var ac = Robolectric.buildActivity(HistoryActivity.class).setup()) {
+            HistoryActivity a = ac.get();
+            assertNotNull(find(a, "No sessions yet"));
+            tap(a, "Keep last 7 sessions");
+            assertNotNull(find(a, "History is off"));
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rGB-w320dp-h610dp-normal-port-hdpi")
+    public void trackNamesLocalizeWithoutChangingTheSelectionOrImportedTitle() {
+        try (var ac = Robolectric.buildActivity(MusicActivity.class).setup()) {
+            MusicActivity a = ac.get();
+            TrackLibrary library = new TrackLibrary(a);
+            assertEquals("Daybreak Piano", library.selected().title(a));
+            tap(a, "Nature");
+            tap(a, "Mountain Stream");
+            assertEquals("stream", library.selected().id);
+            android.content.res.Configuration cfg = new android.content.res.Configuration();
+            cfg.setLocale(java.util.Locale.SIMPLIFIED_CHINESE);
+            android.content.Context zh = a.createConfigurationContext(cfg);
+            assertEquals("山涧溪流", library.selected().title(zh));
+            assertEquals("Mountain Stream", library.selected().title(a));
+            TrackLibrary.Track local = new TrackLibrary.Track("id", "海边 / Sunrise", new java.io.File("test"));
+            assertEquals(local.title(zh), local.title(a));
+            assertEquals("海边 / Sunrise", local.title(a));
+            tap(a, "Mine");
+            assertNotNull(find(a, "No imported sounds"));
+            tap(a, "Import");
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT, shadowOf(a).getNextStartedActivity().getAction());
+        }
+    }
+
+    @Test
+    public void languageSwitchPersistsWithoutChangingAlarmSettings() {
+        try (var ac = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity a = ac.get();
+            new Preferences(a).schedule(true, new ListeningWindow(1203, 388));
+            new TrackLibrary(a).select(TrackLibrary.DAWN);
+            AppLanguage.apply(a, 2);
+            shadowOf(android.os.Looper.getMainLooper()).idle();
+            Application app = RuntimeEnvironment.getApplication();
+            assertEquals(2, AppLanguage.selection(app));
+            if (Build.VERSION.SDK_INT < 33) {
+                assertEquals("TingYe", AppLanguage.localized(app).getString(R.string.app_name));
+                assertNotNull(find(ac.get(), "Enable schedule"));
+            } else {
+                assertEquals("en", app.getSystemService(android.app.LocaleManager.class)
+                        .getApplicationLocales().toLanguageTags());
+            }
+            assertEquals("dawn", new TrackLibrary(app).selected().id);
+            assertEquals("20:03 – 06:28", new Preferences(app).window().shortLabel());
+            assertNull(MonitorService.active());
+        }
+        try (var ac = Robolectric.buildActivity(MainActivity.class).setup()) {
+            assertEquals(2, AppLanguage.selection(ac.get()));
+            AppLanguage.apply(ac.get(), 1);
+            shadowOf(android.os.Looper.getMainLooper()).idle();
+            assertEquals(1, AppLanguage.selection(RuntimeEnvironment.getApplication()));
+            if (Build.VERSION.SDK_INT < 33) {
+                assertNotNull(find(ac.get(), "开启定时监听"));
+            }
+        }
+        try (var ac = Robolectric.buildActivity(MainActivity.class).setup()) {
+            AppLanguage.apply(ac.get(), 0);
+            shadowOf(android.os.Looper.getMainLooper()).idle();
+            assertEquals(0, AppLanguage.selection(RuntimeEnvironment.getApplication()));
+            assertNull(MonitorService.active());
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h760dp-normal-port-xxhdpi")
+    public void englishStandbyNotificationAndRecoveryDoNotStartRecording() {
+        Application app = RuntimeEnvironment.getApplication();
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS);
+        Preferences prefs = new Preferences(app);
+        int now = LocalTime.now().toSecondOfDay() / 60;
+        prefs.schedule(true, new ListeningWindow((now + 90) % 1440, (now + 150) % 1440));
+        prefs.setArmed(true);
+        new ScheduleReceiver().onReceive(app, new Intent(Intent.ACTION_BOOT_COMPLETED));
+        NotificationManager notices = app.getSystemService(NotificationManager.class);
+        Notification reminder = shadowOf(notices).getAllNotifications().get(0);
+        assertEquals("Resume your schedule", reminder.extras.getString(Notification.EXTRA_TITLE));
+        assertNull(MonitorService.active());
+        var sc = Robolectric.buildService(MonitorService.class).create();
+        try {
+            MonitorService svc = sc.get();
+            svc.onStartCommand(new Intent(svc, MonitorService.class)
+                    .setAction(MonitorService.START), 0, 1);
+            MonitorService.Session session = MonitorService.active();
+            assertNotNull(session);
+            assertNull(session.input);
+            MonitorService.languageChanged();
+            assertSame(session, MonitorService.active());
+            assertEquals(1, shadowOf(notices).getAllNotifications().size());
+            Notification standby = shadowOf(notices).getAllNotifications().get(0);
+            assertEquals("On standby · Mic off", standby.extras.getString(Notification.EXTRA_TITLE));
+            assertEquals("Disable schedule", standby.actions[0].title);
+            if (Build.VERSION.SDK_INT < 33) {
+                try (var ac = Robolectric.buildActivity(MainActivity.class).setup()) {
+                    AppLanguage.apply(ac.get(), 1);
+                    shadowOf(android.os.Looper.getMainLooper()).idle();
+                    assertSame(session, MonitorService.active());
+                    assertNotNull(find(ac.get(), "定时待机"));
+                    Notification switched = shadowOf(notices).getAllNotifications().get(0);
+                    assertEquals("定时待机 · 麦克风已关闭", switched.extras.getString(Notification.EXTRA_TITLE));
+                    assertEquals("关闭定时监听", switched.actions[0].title);
+                }
+            }
+            assertNull(session.input);
+            svc.onStartCommand(new Intent(svc, MonitorService.class)
+                    .setAction(MonitorService.STOP), 0, 2);
+            assertNull(MonitorService.active());
+        } finally {
+            sc.destroy();
+        }
     }
 }

@@ -17,17 +17,18 @@ import java.util.Locale;
 public final class HistoryActivity extends NightActivity {
     private NightHistory history;
     private Button clear;
-    private final SimpleDateFormat clock = new SimpleDateFormat("HH:mm", Locale.CHINA);
-    private final SimpleDateFormat day = new SimpleDateFormat("M 月 d 日  HH:mm", Locale.CHINA);
+    private final SimpleDateFormat clock = new SimpleDateFormat("HH:mm", Locale.ROOT);
+    private SimpleDateFormat day;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        day = new SimpleDateFormat(getString(R.string.history_date), inChinese() ? Locale.CHINA : Locale.US);
         history = new NightHistory(this);
-        page("监听记录");
-        clear = link("清空", R.drawable.ic_bin, v ->
-                dialog("清空监听记录？", "将删除本机所有监听时间与触发记录，无法恢复。")
-                        .setPositiveButton("清空", (d, choice) -> { history.clear(); drawHistory(); })
-                        .setNegativeButton("取消", null).show());
+        page(getString(R.string.history));
+        clear = link(getString(R.string.clear), R.drawable.ic_bin, v ->
+                dialog(getString(R.string.clear_history_question), getString(R.string.clear_history_detail))
+                        .setPositiveButton(getString(R.string.clear), (d, choice) -> { history.clear(); drawHistory(); })
+                        .setNegativeButton(getString(R.string.cancel), null).show());
         toolbar.addView(clear);
     }
 
@@ -39,7 +40,7 @@ public final class HistoryActivity extends NightActivity {
     private void drawHistory() {
         body.removeAllViews();
         LinearLayout option = card();
-        Switch save = toggle(R.drawable.ic_history, "保留最近 7 次记录", history.enabled());
+        Switch save = toggle(R.drawable.ic_history, getString(R.string.keep_history), history.enabled());
         save.setOnCheckedChangeListener((v, on) -> {
             history.setEnabled(on);
             drawHistory();
@@ -47,7 +48,7 @@ public final class HistoryActivity extends NightActivity {
         option.addView(save, line());
         body.addView(option, line());
         space(body, 11);
-        body.addView(paragraph("仅在手机上保留监听起止时间、触发次数和时间，以及最近一次麦克风中断时间。关闭后自动清空，不保存录音。"));
+        body.addView(paragraph(getString(R.string.history_privacy)));
         space(body, 22);
         JSONArray items = history.all();
         clear.setVisibility(items.length() > 0 ? View.VISIBLE : View.GONE);
@@ -58,10 +59,10 @@ public final class HistoryActivity extends NightActivity {
             mark.addView(brandMark(60));
             body.addView(mark, new LinearLayout.LayoutParams(MATCH, dp(80)));
             space(body, 14);
-            TextView empty = centered(history.enabled() ? "暂无监听记录" : "已关闭记录", 18, TEXT, true);
+            TextView empty = centered(history.enabled() ? getString(R.string.history_empty) : getString(R.string.history_disabled), 18, TEXT, true);
             body.addView(empty, line());
             space(body, 12);
-            body.addView(centered(history.enabled() ? "正式监听开始后，记录会显示在这里。" : "不影响声音监听与音乐唤醒。",
+            body.addView(centered(history.enabled() ? getString(R.string.history_appears) : getString(R.string.history_disable_hint),
                     14, SUB, false), line());
         }
         for (int i = 0; i < items.length(); i++) {
@@ -71,19 +72,19 @@ public final class HistoryActivity extends NightActivity {
             long end = item.optLong("end");
             MonitorService.Session session = MonitorService.active();
             boolean ongoing = session != null && session.start == start;
-            String status = end > 0 ? clock.format(new Date(end)) : ongoing ? "进行中" : "意外中断";
+            String status = end > 0 ? clock.format(new Date(end)) : getString(ongoing ? R.string.in_progress : R.string.unexpected_end);
             LinearLayout card = card();
             card.setPadding(dp(17), dp(16), dp(17), dp(16));
             card.addView(heading(day.format(new Date(start)) + " – " + status), line());
             space(card, 7);
             int count = item.optInt("count");
-            TextView countView = text("触发唤醒 " + count + " 次", 15, count == 0 ? SUB : GOLD, false);
+            TextView countView = text(getString(R.string.alarms_count, count), 15, count == 0 ? SUB : GOLD, false);
             card.addView(countView, line());
             JSONArray rings = item.optJSONArray("rings");
             if (rings != null && rings.length() > 0) {
                 space(card, 8);
                 StringBuilder times = new StringBuilder();
-                if (count > rings.length()) times.append("最近 30 次  ");
+                if (count > rings.length()) times.append(getString(R.string.last_thirty)).append("  ");
                 for (int r = 0; r < rings.length(); r++) {
                     if (r != 0) times.append("   ");
                     times.append(clock.format(new Date(rings.optLong(r))));
@@ -92,7 +93,7 @@ public final class HistoryActivity extends NightActivity {
             }
             if (item.has("interruption")) {
                 space(card, 7);
-                card.addView(text(clock.format(new Date(item.optLong("interruption"))) + " 监听曾中断", 14, GOLD, false));
+                card.addView(text(getString(R.string.interruption_at, clock.format(new Date(item.optLong("interruption")))), 14, GOLD, false));
             }
             body.addView(card, line());
             space(body, 12);

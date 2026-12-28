@@ -85,7 +85,7 @@ public final class ServiceWindowTest {
                 Notification n = posted.getNotification();
                 if (!Notification.CATEGORY_ALARM.equals(n.category) || n.actions == null) continue;
                 for (Notification.Action action : n.actions) {
-                    if ("我醒了".contentEquals(action.title)) {
+                    if (AppLanguage.localized(context).getString(R.string.awake).contentEquals(action.title)) {
                         PendingIntent button = action.actionIntent;
                         button.send();
                         return;

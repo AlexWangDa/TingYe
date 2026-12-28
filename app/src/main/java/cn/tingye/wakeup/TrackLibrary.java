@@ -23,45 +23,63 @@ import java.util.concurrent.Executors;
 /** File-picker imports, kept in the private, non-backed-up app directory. */
 final class TrackLibrary {
     static final ExecutorService IO = Executors.newSingleThreadExecutor();
-    static final Track DAWN = new Track("dawn", "晨间木琴", R.raw.dawn, 2);
+    static final Track DAWN = new Track("dawn", R.string.sound_dawn, R.raw.dawn, 2);
     static final Track[] SOUNDS = {
-        new Track("piano", "晨光钢琴", R.raw.piano, 0),
-        new Track("guitar", "晚风吉他", R.raw.guitar, 0),
-        new Track("box", "星光八音盒", R.raw.box, 0),
-        new Track("harp", "月光竖琴", R.raw.harp, 0),
-        new Track("birds", "林间鸟鸣", R.raw.birds, 1),
-        new Track("sea", "浅海浪花", R.raw.sea, 1),
-        new Track("stream", "山涧溪流", R.raw.stream, 1),
-        new Track("chimes", "微风风铃", R.raw.chimes, 1),
+        new Track("piano", R.string.sound_piano, R.raw.piano, 0),
+        new Track("guitar", R.string.sound_guitar, R.raw.guitar, 0),
+        new Track("box", R.string.sound_box, R.raw.box, 0),
+        new Track("harp", R.string.sound_harp, R.raw.harp, 0),
+        new Track("birds", R.string.sound_birds, R.raw.birds, 1),
+        new Track("sea", R.string.sound_sea, R.raw.sea, 1),
+        new Track("stream", R.string.sound_stream, R.raw.stream, 1),
+        new Track("chimes", R.string.sound_chimes, R.raw.chimes, 1),
         DAWN,
-        new Track("bamboo", "竹笛拂晓", R.raw.bamboo, 2),
-        new Track("bells", "水晶钟声", R.raw.bells, 2),
-        new Track("synth", "柔光电子琴", R.raw.synth, 2)
+        new Track("bamboo", R.string.sound_bamboo, R.raw.bamboo, 2),
+        new Track("bells", R.string.sound_bells, R.raw.bells, 2),
+        new Track("synth", R.string.sound_synth, R.raw.synth, 2)
     };
     static final long MAX_BYTES = 100L * 1024 * 1024;
     private static final String SELECTED = "track";
 
+    /** Only known, translated errors may be shown. Never expose provider paths in a toast. */
+    static final class ImportFailure extends IOException {
+        final int reason;
+        ImportFailure(int reason) { this(reason, null); }
+        ImportFailure(int reason, Throwable cause) {
+            super("Cannot import sound (" + reason + ")", cause);
+            this.reason = reason;
+        }
+    }
+
     static final class Track {
         final String id;
-        final String title;
+        private final int titleId;
+        private final String filename;
         final File file;
         final int resource;
         final int category;
-        Track(String id, String title, int resource, int category) {
+        Track(String id, int titleId, int resource, int category) {
             this.id = id;
-            this.title = title;
+            this.titleId = titleId;
+            this.filename = null;
             this.resource = resource;
             this.category = category;
             this.file = null;
         }
         Track(String id, String title, File file) {
             this.id = id;
-            this.title = title;
+            this.titleId = 0;
+            this.filename = title;
             this.file = file;
             this.category = 3;
             this.resource = 0;
         }
         boolean builtIn() { return file == null; }
+
+        String title(Context context) {
+            if (builtIn()) return context.getString(titleId);
+            return filename == null || filename.isEmpty() ? context.getString(R.string.local_music) : filename;
+        }
     }
 
     private final Context context;
@@ -89,7 +107,7 @@ final class TrackLibrary {
         if (id == null || !id.matches("[0-9a-f-]{36}")) return null;
         File file = new File(folder, id);
         if (!file.isFile()) return null;
-        return new Track(id, prefs.getString("name_" + id, "本地音乐"), file);
+        return new Track(id, prefs.getString("name_" + id, ""), file);
     }
 
     List<Track> tracks() {
@@ -109,23 +127,23 @@ final class TrackLibrary {
     /** Called only on the serial IO executor. No broad storage permission or persistent URI grant. */
     Track importDocument(Uri uri) throws IOException {
         if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
-            throw new IOException("请通过系统文件选择器选择音频");
+            throw new ImportFailure(R.string.use_picker);
         }
         ContentResolver resolver = context.getContentResolver();
-        String name = "本地音乐";
+        String name = "";
         try (Cursor c = resolver.query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (c != null && c.moveToFirst() && !c.isNull(0)) name = c.getString(0);
         } catch (RuntimeException ignored) {
             // A provider can still supply readable content without a name.
         }
         try (InputStream input = resolver.openInputStream(uri)) {
-            if (input == null) throw new IOException("没有读到文件，请重新选择");
+            if (input == null) throw new ImportFailure(R.string.file_unreadable);
             return copyAndCheck(input, name);
         }
     }
 
     Track copyAndCheck(InputStream input, String name) throws IOException {
-        if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("无法建立音乐目录，请检查剩余空间");
+        if (!folder.isDirectory() && !folder.mkdirs()) throw new ImportFailure(R.string.folder_error);
         // A previous process may have stopped while a file was being copied.
         File[] leftovers = folder.listFiles((dir, key) -> key.endsWith(".part"));
         if (leftovers != null) {
@@ -141,12 +159,12 @@ final class TrackLibrary {
                 int n;
                 while ((n = input.read(data)) != -1) {
                     length += n;
-                    if (length > MAX_BYTES) throw new IOException("请选择 100 MB 以内的音频");
+                    if (length > MAX_BYTES) throw new ImportFailure(R.string.file_too_big);
                     out.write(data, 0, n);
                 }
                 out.getFD().sync();
             }
-            if (length == 0) throw new IOException("这是一个空文件，请换一首音乐");
+            if (length == 0) throw new ImportFailure(R.string.file_empty);
             validate(pending);
             String title = cleanTitle(name);
             Files.move(pending.toPath(), ready.toPath());
@@ -160,7 +178,7 @@ final class TrackLibrary {
     private static String cleanTitle(String name) {
         String clean = name.replaceAll("[\\p{Cntrl}\\p{Cf}]", "")
                 .replaceFirst("\\.[a-zA-Z0-9]{1,6}$", "").trim();
-        if (clean.isEmpty()) return "本地音乐";
+        if (clean.isEmpty()) return "";
         int end = clean.offsetByCodePoints(0, Math.min(clean.codePointCount(0, clean.length()), 100));
         return clean.substring(0, end);
     }
@@ -176,7 +194,7 @@ final class TrackLibrary {
             }
             if (!audio || probe.getDuration() <= 0) throw new IOException();
         } catch (IOException | RuntimeException failure) {
-            throw new IOException("这段音频无法播放，请尝试 MP3、M4A、OGG 或 WAV 文件", failure);
+            throw new ImportFailure(R.string.file_invalid, failure);
         } finally {
             probe.release();
         }

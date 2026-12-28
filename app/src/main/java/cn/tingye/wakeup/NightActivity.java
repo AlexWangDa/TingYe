@@ -2,6 +2,7 @@ package cn.tingye.wakeup;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -70,6 +71,14 @@ abstract class NightActivity extends Activity {
     private View topSpace;
     private static Typeface titleFace;
 
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(AppLanguage.localized(base));
+    }
+
+    boolean inChinese() {
+        return "zh".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());
+    }
+
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         preferences = new Preferences(this);
@@ -123,7 +132,7 @@ abstract class NightActivity extends Activity {
         topSpace = space(column, 24);
         toolbar = horizontal();
         toolbar.setPadding(dp(Math.max(4, gutter - 12)), dp(6), dp(gutter-6), dp(6));
-        toolbar.addView(iconButton(R.drawable.ic_back, "返回", TEXT, v -> finish()));
+        toolbar.addView(iconButton(R.drawable.ic_back, getString(R.string.back), TEXT, v -> finish()));
         TextView heading = text(title, 21, TEXT, true);
         heading.setLetterSpacing(.025f);
         heading.setPadding(dp(5), dp(4), 0, dp(4));
@@ -253,16 +262,24 @@ abstract class NightActivity extends Activity {
     TextView centered(String label, int size, int color, boolean bold) {
         TextView v = text(label, size, color, bold);
         v.setGravity(Gravity.CENTER);
+        if (Build.VERSION.SDK_INT >= 29) {
+            v.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED);
+        }
         return v;
     }
 
     TextView displayTitle(String label, int size) {
         TextView v = centered(label, size, 0xFFFFF6E8, false);
-        if (titleFace == null) {
-            titleFace = Typeface.createFromAsset(getAssets(), "NotoSerifSC-SemiBold.ttf");
+        if (inChinese()) {
+            if (titleFace == null) {
+                titleFace = Typeface.createFromAsset(getAssets(), "NotoSerifSC-SemiBold.ttf");
+            }
+            v.setTypeface(titleFace);
+            v.setLetterSpacing(.075f);
+        } else {
+            v.setTypeface(Typeface.SERIF, Typeface.BOLD);
+            v.setLetterSpacing(.012f);
         }
-        v.setTypeface(titleFace);
-        v.setLetterSpacing(.075f);
         if (Build.VERSION.SDK_INT >= 28) v.setAccessibilityHeading(true);
         return v;
     }
@@ -441,7 +458,8 @@ abstract class NightActivity extends Activity {
         TextView end = text(value, 14, SUB, false);
         decorative(name);
         decorative(end);
-        if (largeFont() && !value.isEmpty()) {
+        if (!value.isEmpty() && (largeFont() || name.getPaint().measureText(label)
+                + end.getPaint().measureText(value) > dp(Math.min(widthDp(), 560) - 2 * gutter - 114))) {
             LinearLayout stack = vertical();
             stack.addView(name);
             space(stack, 4);
@@ -460,9 +478,9 @@ abstract class NightActivity extends Activity {
         if (click != null) {
             space(row, 5);
             row.addView(icon(R.drawable.ic_right, MUTED, 17));
-            asButton(row, label + (value.isEmpty() ? "" : "，" + value), click);
+            asButton(row, value.isEmpty() ? label : getString(R.string.label_value, label, value), click);
         } else {
-            row.setContentDescription(label + "，" + value);
+            row.setContentDescription(getString(R.string.label_value, label, value));
         }
         return row;
     }
@@ -502,7 +520,7 @@ abstract class NightActivity extends Activity {
         try {
             startActivity(intent);
         } catch (ActivityNotFoundException | SecurityException missing) {
-            toast("请在手机系统设置中手动调整");
+            toast(getString(R.string.manual_settings));
         }
     }
 

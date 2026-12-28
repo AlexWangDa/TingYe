@@ -15,7 +15,7 @@ import java.io.IOException;
 /** One local player, always controlled on the main thread. Alarm and preview use the same audio route. */
 final class WakePlayer implements AutoCloseable {
     interface Listener {
-        void onPlayback(String message, boolean failed);
+        void onPlayback(int message, boolean failed);
     }
 
     static final AudioAttributes ALARM_AUDIO = new AudioAttributes.Builder()
@@ -97,7 +97,7 @@ final class WakePlayer implements AutoCloseable {
         }
         if (hasFocus) startAudio();
         else {
-            listener.onPlayback("正在等待其他应用释放音频", false);
+            listener.onPlayback(R.string.focus_wait, false);
             main.postDelayed(tryFocus, 2000);
         }
     }
@@ -117,7 +117,7 @@ final class WakePlayer implements AutoCloseable {
             ducked = false;
             main.removeCallbacks(adjust);
             try { if (player.isPlaying()) player.pause(); } catch (RuntimeException ignored) { }
-            listener.onPlayback("音乐暂停，正在等待音频恢复", false);
+            listener.onPlayback(R.string.focus_lost, false);
             main.removeCallbacks(tryFocus);
             if (change == AudioManager.AUDIOFOCUS_LOSS) main.postDelayed(tryFocus, 2500);
         }
@@ -131,7 +131,7 @@ final class WakePlayer implements AutoCloseable {
             player.start();
             main.removeCallbacks(adjust);
             main.postDelayed(adjust, 120);
-            listener.onPlayback(fallback ? "所选音乐不可用，已切换至晨间木琴" : "", false);
+            listener.onPlayback(fallback ? R.string.fallback : 0, false);
         } catch (RuntimeException invalid) {
             sourceFailed();
         }
@@ -161,7 +161,7 @@ final class WakePlayer implements AutoCloseable {
             play(TrackLibrary.DAWN);
         } else {
             close();
-            listener.onPlayback("音乐播放失败，请检查声音设置", true);
+            listener.onPlayback(R.string.play_error, true);
         }
     }
 

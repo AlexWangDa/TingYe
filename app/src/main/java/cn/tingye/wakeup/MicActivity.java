@@ -48,9 +48,9 @@ abstract class MicActivity extends NightActivity {
         super.onRequestPermissionsResult(code, permissions, grants);
         if (code != REQUEST || grants.length == 0) return;
         if (!permitted()) {
-            dialog("需要麦克风权限", "听夜通过麦克风计算音量。只在你开启监听或测试时使用，不保存录音。")
-                    .setPositiveButton("应用设置", (d, i) -> settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS))
-                    .setNegativeButton("取消", null).show();
+            dialog(getString(R.string.mic_needed), getString(R.string.mic_explanation))
+                    .setPositiveButton(getString(R.string.app_settings), (d, i) -> settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS))
+                    .setNegativeButton(getString(R.string.cancel), null).show();
             return;
         }
         pending = true;

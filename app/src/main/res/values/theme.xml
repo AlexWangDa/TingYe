@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">听夜</string>
     <color name="night">#0C1224</color>
     <color name="icon_sky">#252E5C</color>
     <style name="NightTheme" parent="android:style/Theme.Material.NoActionBar">

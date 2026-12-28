@@ -68,11 +68,23 @@ public final class ScheduleReceiver extends BroadcastReceiver {
         }
     }
 
-    @SuppressLint("MissingPermission")
-    static void remind(Context context) {
+    static void updateReminderLanguage(Context context) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (!manager.areNotificationsEnabled()) return;
-        manager.createNotificationChannel(new NotificationChannel(ID, "定时监听恢复提醒",
+        for (android.service.notification.StatusBarNotification n : manager.getActiveNotifications()) {
+            if (n.getId() != REMINDER) continue;
+            CharSequence title = n.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE);
+            if (!context.getString(R.string.recovery_title).equals(title)) remind(context);
+            break;
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    static void remind(Context context) {
+        context = AppLanguage.localized(context);
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (!manager.areNotificationsEnabled()) return;
+        manager.createNotificationChannel(new NotificationChannel(ID, context.getString(R.string.recovery_channel),
                 NotificationManager.IMPORTANCE_DEFAULT));
         Intent show = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
                 | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -81,8 +93,8 @@ public final class ScheduleReceiver extends BroadcastReceiver {
         try {
             manager.notify(REMINDER, new Notification.Builder(context, ID)
                     .setSmallIcon(R.drawable.ic_status).setAutoCancel(true).setOnlyAlertOnce(true)
-                    .setContentTitle("定时监听需要恢复")
-                    .setContentText("当前未使用麦克风。请打开听夜，点「恢复定时监听」。")
+                    .setContentTitle(context.getString(R.string.recovery_title))
+                    .setContentText(context.getString(R.string.recovery_body))
                     .setContentIntent(open).build());
         } catch (SecurityException disabled) { /* user disabled notifications */ }
     }

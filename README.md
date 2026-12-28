@@ -1,8 +1,22 @@
-# 听夜
+# 听夜 · TingYe
 
-一款离线的安卓夜间声音提醒工具。它在指定时段用麦克风计算音量，检测到几次分开的较大声响后，播放你选的音乐。支持 Android 8.0 及以上，需要手机有麦克风和可用扬声器。安装包名为 `TingYe-1.1.0.apk`，应用 ID 为 `cn.tingye.wakeup`。
+**简体中文** · [English](README.en.md) · [下载安卓安装包](https://github.com/AlexWangDa/TingYe/releases/download/v1.2.0/TingYe-1.2.0.apk) · [中文图解指南](https://github.com/AlexWangDa/TingYe/releases/download/v1.2.0/TingYe-Guide-zh-CN.pdf) · [全部版本](https://github.com/AlexWangDa/TingYe/releases)
 
-1.1.0 重新排版了首页和设置页，新增每日时长、跨午夜时间轴、12 款配套铃声封面和试听状态。已安装本项目 1.0.0 签名版时，直接打开新版安装包并选择更新即可保留本机设置及自选音乐。更新会结束正在运行的服务，更新后请在首页检查并恢复定时监听。
+听夜是一款离线的安卓夜间声音提醒工具。它在指定时段用麦克风计算音量，短时间内听到几次分开的较大声响后，播放你选的音乐。默认每天 **22:00 至次日 07:00** 监听，**10 秒内 3 次** 触发。支持 12 首内置铃声、导入本机音乐和无声测试。
+
+<p>
+  <img src="docs/screenshots/zh-home.png" width="31%" alt="听夜首页和夜间时段">
+  <img src="docs/screenshots/zh-schedule.png" width="31%" alt="跨午夜时间轴和后台运行设置">
+  <img src="docs/screenshots/zh-music.png" width="31%" alt="铃声选择、试听和导入">
+</p>
+
+适用于有麦克风和扬声器的 Android 8.0 及以上设备。应用 ID 为 `cn.tingye.wakeup`。不请求联网权限，不保存麦克风录音。
+
+## 语言与更新
+
+- 在首页右上角点**地球图标**，选择「跟随系统」「简体中文」或「English」。听夜会记住选择。内置曲名、通知、停铃按钮和应用内指南均支持两种语言。自选文件名保持原样。
+- 默认跟随系统，中文系统显示简体中文，其他未支持的语言回退至英文。Android 13 及以上还可在系统的应用语言设置中调整。旧版安卓的桌面图标名称仍可能跟随系统。
+- 从 1.0.0 或 1.1.0 更新时，直接安装同一签名的 1.2.0，无需卸载。保留本机设置、记录和自选音乐。更新会中止运行中的服务。更新后请打开听夜，检查并恢复定时监听。
 
 **先确认唤醒方式适合自己。** 经常在睡眠中喊叫、很难叫醒，建议尽快到睡眠医学科评估，询问医生是否适合用声音唤醒。噩梦和夜惊可能有不同表现，若属于夜惊，强行叫醒可能使人更加不安。参见 [妙佑医疗国际的睡惊症说明](https://www.mayoclinic.org/zh-hans/diseases-conditions/sleep-terrors/symptoms-causes/syc-20353524) 和 [英国 NHS 的夜惊与噩梦指南](https://www.nhs.uk/conditions/night-terrors/)。听夜不了解睡眠状态，可能误响、漏响，也无法确认你是否醒来。请勿将它当作唯一照护或求助手段。
 
@@ -85,3 +99,13 @@
 运行 `./gradlew :app:assembleRelease` 可生成发布构建。源码包不包含签名私钥或口令。使用自己的密钥签名时，可通过环境变量 `TINGYE_KEYSTORE`、`TINGYE_STORE_PASS`、`TINGYE_KEY_PASS` 指定密钥库路径和凭据，别名为 `tingye`。签名不同的版本无法直接覆盖本次安装包。不要把密钥、口令或个人音频提交到项目中。
 
 具体素材和验证范围见 [素材说明](docs/素材说明.md) 与 [验证记录](docs/验证记录.md)。
+
+## 许可和署名
+
+Copyright (c) 2026 AlexWangDa。项目适用 [MIT 许可证](LICENSE)。分发软件副本或实质性部分时，请保留版权和许可声明。标题字体和 Gradle Wrapper 的许可见[第三方声明](THIRD_PARTY_NOTICES.md)。可在应用内「使用指南」底部查看署名和许可。
+
+## 版本
+
+- [1.2.0](https://github.com/AlexWangDa/TingYe/releases/tag/v1.2.0) 支持切换简体中文与英文，新增应用内署名和许可页面。
+- [1.1.0](https://github.com/AlexWangDa/TingYe/releases/tag/v1.1.0) 更新月夜首页、跨午夜时间轴和铃声封面。
+- [1.0.0](https://github.com/AlexWangDa/TingYe/releases/tag/v1.0.0) 首版离线检测、定时监听、音乐选择和后台通知。

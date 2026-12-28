@@ -19,7 +19,8 @@ public final class BurstDetectorTest {
     private void pause() { input(500, -56); }
 
     @Test public void settingsDefaultAndBounds() {
-        assertEquals("10 秒内 3 次", Rule.DEFAULT.summary());
+        assertEquals(3, Rule.DEFAULT.times);
+        assertEquals(10, Rule.DEFAULT.seconds);
         assertEquals(-30, Rule.DEFAULT.thresholdDb);
         Rule min = new Rule(0, -5, -200);
         assertEquals(2, min.times);

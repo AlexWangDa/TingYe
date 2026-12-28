@@ -9,7 +9,7 @@ import android.graphics.Shader;
 import android.view.View;
 
 /** Local record sleeves. Each symbol is drawn on a 100-unit grid, independently of screen density. */
-final class TrackCover extends View {
+public final class TrackCover extends View {
     private static final int CREAM = 0xFFFFECC4;
     private static final int ICE = 0xFFE2EFFF;
     private static final int INK = 0xFF172343;
@@ -30,6 +30,11 @@ final class TrackCover extends View {
     private final LinearGradient backdrop;
     private final int index;
 
+    /** Default album artwork for Android Studio previews. */
+    public TrackCover(Context context) {
+        this(context, TrackLibrary.SOUNDS[0]);
+    }
+
     TrackCover(Context context, TrackLibrary.Track track) {
         super(context);
         id = track.id;
@@ -45,7 +50,7 @@ final class TrackCover extends View {
     }
 
     String length() {
-        return index < DURATION_SECONDS.length ? "0:" + DURATION_SECONDS[index] : "本机音乐";
+        return index < DURATION_SECONDS.length ? "0:" + DURATION_SECONDS[index] : getContext().getString(R.string.local_file);
     }
 
     private void fill(int color) {

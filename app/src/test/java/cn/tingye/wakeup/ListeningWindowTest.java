@@ -94,9 +94,10 @@ public final class ListeningWindowTest {
     }
 
     @Test public void labelsIncludeOvernightAndLeadingZeroes() {
-        assertEquals("22:00 至 次日 07:00", NIGHT.fullLabel());
+        assertEquals("22:00 – 07:00", NIGHT.shortLabel());
         assertEquals("00:01 – 00:05", new ListeningWindow(1,5).shortLabel());
-        assertEquals("00:01 至 00:05", new ListeningWindow(1,5).fullLabel());
+        assertEquals("00:00", ListeningWindow.time(0));
+        assertEquals("23:59", ListeningWindow.time(1439));
     }
 
     @Test(expected=IllegalArgumentException.class) public void zeroLengthCannotBecomeAllDay() {

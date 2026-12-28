@@ -62,7 +62,7 @@ public final class LocalAudioTest {
                     mp.setDataSource(file.getFileDescriptor(), file.getStartOffset(), file.getLength());
                     mp.setLooping(true);
                     mp.prepare();
-                    assertTrue(track.title, mp.getDuration() > 14000 && mp.getDuration() < 21000);
+                    assertTrue(track.title(context), mp.getDuration() > 14000 && mp.getDuration() < 21000);
                     assertTrue(mp.isLooping());
                 } finally { mp.release(); }
             }
@@ -77,7 +77,7 @@ public final class LocalAudioTest {
         try (InputStream original = context.getResources().openRawResource(R.raw.guitar)) {
             added = library.copyAndCheck(original, "晚风\n测试.ogg");
         }
-        assertEquals("晚风测试", added.title);
+        assertEquals("晚风测试", added.title(context));
         assertFalse(added.builtIn());
         assertTrue(added.file.isFile());
         assertEquals(before + 1, library.tracks().size());

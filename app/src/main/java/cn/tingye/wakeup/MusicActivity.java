@@ -28,12 +28,15 @@ import java.util.List;
 
 public final class MusicActivity extends NightActivity {
     private static final int PICK = 62;
-    private static final String[] GROUPS = {"轻柔乐器", "自然声音", "清亮旋律", "我的"};
+    private static final int[] GROUPS = {R.string.group_instruments, R.string.group_nature,
+            R.string.group_melodies, R.string.group_mine};
+    private static final int[] SHORT_GROUPS = {R.string.group_short_instruments,
+            R.string.group_short_nature, R.string.group_short_melodies, R.string.group_mine};
     private static final int[] LENGTHS = {30, 60, 120, 180};
-    private static final String[] LENGTH_LABELS = {"30 秒", "1 分钟", "2 分钟", "3 分钟"};
+    private String[] lengthLabels;
     // Application-private, not tied to an Activity that may rotate during the copy.
     private static boolean importing;
-    private static String importResult;
+    private static int importResult;
     private static boolean imported;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -55,11 +58,13 @@ public final class MusicActivity extends NightActivity {
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        lengthLabels = new String[]{getString(R.string.length_30), getString(R.string.length_60),
+                getString(R.string.length_120), getString(R.string.length_180)};
         setVolumeControlStream(AudioManager.STREAM_ALARM);
         library = new TrackLibrary(this);
         group = saved == null ? library.selected().category : saved.getInt("group");
-        page("唤醒音乐");
-        add = link("导入音乐", R.drawable.ic_import_audio, v -> pick());
+        page(getString(R.string.alarm_music));
+        add = link(getString(R.string.import_music), R.drawable.ic_import_audio, v -> pick());
         toolbar.addView(add);
         selectedName = text("", 14, SUB, false);
         leading(selectedName, R.drawable.ic_music, LILAC, 18, 8);
@@ -72,26 +77,26 @@ public final class MusicActivity extends NightActivity {
         listing = vertical();
         body.addView(listing, line());
         space(body, 10);
-        body.addView(text("点曲名选用，点右侧按钮试听。可导入 100 MB 以内的手机音频。", 13, MUTED, false), line());
+        body.addView(text(getString(R.string.music_instructions), 13, MUTED, false), line());
         space(body, 22);
-        body.addView(heading("播放设置"));
+        body.addView(heading(getString(R.string.playback_settings)));
         space(body, 10);
         LinearLayout options = card();
         LinearLayout top = horizontal();
         top.setMinimumHeight(dp(58));
         top.setPadding(dp(17), dp(9), dp(13), dp(9));
         top.setBackground(ripple(CLEAR, 12));
-        TextView title = text("系统闹钟音量", 16, TEXT, false);
+        TextView title = text(getString(R.string.alarm_volume), 16, TEXT, false);
         leading(title, R.drawable.ic_speaker, ACCENT, 22, 13);
         top.addView(title, weight());
         volume = text("", 14, SUB, false);
         top.addView(volume);
         space(top, 5);
         top.addView(icon(R.drawable.ic_right, MUTED, 17));
-        asButton(top, "调节系统闹钟音量", v -> settings(Settings.ACTION_SOUND_SETTINGS));
+        asButton(top, getString(R.string.adjust_alarm_volume), v -> settings(Settings.ACTION_SOUND_SETTINGS));
         options.addView(top, line());
         divider(options, 52);
-        Switch smooth = toggle(R.drawable.ic_wave, "6 秒渐强", preferences.gradual());
+        Switch smooth = toggle(R.drawable.ic_wave, getString(R.string.fade_in), preferences.gradual());
         smooth.setOnCheckedChangeListener((b, on) -> {
             stopPreview();
             preferences.gradual(on);
@@ -103,7 +108,7 @@ public final class MusicActivity extends NightActivity {
         options.addView(lengths, line());
         body.addView(options, line());
         space(body, 13);
-        body.addView(paragraph("试听和唤醒都使用闹钟音量。在本页可用手机音量键调节。音乐会循环播放至设定时长，停铃后 30 秒恢复监听。"));
+        body.addView(paragraph(getString(R.string.playback_hint)));
     }
 
     private void categories() {
@@ -116,9 +121,9 @@ public final class MusicActivity extends NightActivity {
             tab.setGravity(Gravity.CENTER);
             tab.setPadding(dp(2), dp(4), dp(2), dp(4));
             tab.setMinHeight(dp(48));
-            tab.setText(largeFont() ? new String[]{"乐器", "自然", "旋律", "我的"}[i] : GROUPS[i]);
-            tab.setContentDescription(GROUPS[i]);
-            tab.setTextSize(14);
+            tab.setText(largeFont() ? SHORT_GROUPS[i] : GROUPS[i]);
+            tab.setContentDescription(getString(GROUPS[i]));
+            tab.setTextSize(inChinese() ? 14 : 13);
             tab.setIncludeFontPadding(false);
             int index = i;
             tab.setOnClickListener(v -> {
@@ -150,19 +155,19 @@ public final class MusicActivity extends NightActivity {
             if (preferences.ringSeconds() == LENGTHS[i]) index = i;
         }
         int selected = index;
-        lengths.addView(row(R.drawable.ic_time, "响铃时长", LENGTH_LABELS[index], v ->
-                new AlertDialog.Builder(this).setTitle("响铃时长")
-                        .setSingleChoiceItems(LENGTH_LABELS, selected, (d, choice) -> {
+        lengths.addView(row(R.drawable.ic_time, getString(R.string.ring_duration), lengthLabels[index], v ->
+                new AlertDialog.Builder(this).setTitle(getString(R.string.ring_duration))
+                        .setSingleChoiceItems(lengthLabels, selected, (d, choice) -> {
                             preferences.ringSeconds(LENGTHS[choice]);
                             d.dismiss();
                             showLength();
-                        }).setNegativeButton("取消", null).show()), line());
+                        }).setNegativeButton(getString(R.string.cancel), null).show()), line());
     }
 
     private void rebuild() {
         if (listing == null || tracks == null) return;
         TrackLibrary.Track current = library.selected();
-        selectedName.setText(getString(R.string.selected_music, current.title));
+        selectedName.setText(getString(R.string.selected_music, current.title(this)));
         for (int i = 0; i < tabs.length; i++) {
             tabs[i].setChecked(group == i);
             tabs[i].setTextColor(group == i ? GOLD : SUB);
@@ -189,13 +194,14 @@ public final class MusicActivity extends NightActivity {
             selector.addView(cover, square(46));
             space(selector, 13);
             LinearLayout labels = vertical();
-            TextView title = text(t.title, 16, chosen ? GOLD : TEXT, chosen);
+            TextView title = text(t.title(this), 16, chosen ? GOLD : TEXT, chosen);
             title.setMaxLines(3);
             title.setEllipsize(TextUtils.TruncateAt.END);
             decorative(title);
             labels.addView(title, line());
             space(labels, 4);
-            String subtitle = cover.length() + (active ? "   ·   试听中" : chosen ? "   ·   已选用" : "");
+            String subtitle = cover.length() + (active || chosen
+                    ? "   ·   " + getString(active ? R.string.previewing : R.string.selected) : "");
             TextView detail = text(subtitle, 12, active ? MINT : SUB, false);
             decorative(detail);
             labels.addView(detail, line());
@@ -205,17 +211,17 @@ public final class MusicActivity extends NightActivity {
                 space(selector, 5);
             }
             selector.setSelected(chosen);
-            asButton(selector, (chosen ? "已选用，" : "选用") + t.title, v -> {
+            asButton(selector, getString(chosen ? R.string.selected_title : R.string.select_title, t.title(this)), v -> {
                 library.select(t);
                 if (!active) releasePlayer();
                 rebuild();
             });
             row.addView(selector, weight());
             if (!t.builtIn()) {
-                row.addView(iconButton(R.drawable.ic_bin, "移除" + t.title, MUTED, v -> remove(t)));
+                row.addView(iconButton(R.drawable.ic_bin, getString(R.string.remove_title, t.title(this)), MUTED, v -> remove(t)));
             }
             ImageButton listen = iconButton(active ? R.drawable.ic_stop : R.drawable.ic_play,
-                    (active ? "停止试听" : "试听") + t.title, active || chosen ? INK : ACCENT,
+                    getString(active ? R.string.stop_preview : R.string.preview, t.title(this)), active || chosen ? INK : ACCENT,
                     v -> { if (active) stopPreview(); else preview(t); });
             listen.setPadding(dp(active ? 14 : 15), dp(14), dp(active ? 14 : 13), dp(14));
             roundButton(listen, active ? MINT : chosen ? GOLD : NEST, 36);
@@ -228,11 +234,11 @@ public final class MusicActivity extends NightActivity {
             empty.setGravity(Gravity.CENTER_HORIZONTAL);
             empty.addView(icon(R.drawable.ic_import_audio, LILAC, 38));
             space(empty, 15);
-            empty.addView(centered("还没有导入音乐", 17, TEXT, true), line());
+            empty.addView(centered(getString(R.string.nothing_imported), 17, TEXT, true), line());
             space(empty, 9);
-            empty.addView(centered("可选 MP3、M4A、WAV 等音频。文件会复制到本机，导入后无需联网。", 14, SUB, false), line());
+            empty.addView(centered(getString(R.string.import_formats), 14, SUB, false), line());
             space(empty, 17);
-            empty.addView(button(importing ? "正在导入…" : "从手机选取", R.drawable.ic_import_audio,
+            empty.addView(button(getString(importing ? R.string.importing : R.string.choose_from_phone), R.drawable.ic_import_audio,
                     false, v -> pick()), line());
             listing.addView(empty, line());
         }
@@ -241,10 +247,10 @@ public final class MusicActivity extends NightActivity {
     private void preview(TrackLibrary.Track track) {
         if (MonitorService.busy()) return;
         releasePlayer();
-        if (alarmVolume() == 0) toast("当前闹钟音量为零，可用手机音量键调高");
+        if (alarmVolume() == 0) toast(getString(R.string.volume_keys));
         playing = track.id;
         preview = new WakePlayer(this, (note, failed) -> {
-            if (!note.isEmpty()) toast(note);
+            if (note != 0) toast(getString(note));
             if (failed) stopPreview();
         });
         preview.play(track);
@@ -272,7 +278,7 @@ public final class MusicActivity extends NightActivity {
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try { startActivityForResult(chooser, PICK); }
-        catch (ActivityNotFoundException missing) { toast("请先启用手机的系统文件选择器"); }
+        catch (ActivityNotFoundException missing) { toast(getString(R.string.picker_missing)); }
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
@@ -291,16 +297,16 @@ public final class MusicActivity extends NightActivity {
                 main.post(() -> {
                     if (!MonitorService.busy()) {
                         library.select(track);
-                        importResult = "已导入并选用，可点播放按钮试听";
+                        importResult = R.string.import_selected;
                     } else {
-                        importResult = "已导入到「我的」，当前监听音乐未改变";
+                        importResult = R.string.import_busy;
                     }
                     imported = true;
                     importing = false;
                 });
             } catch (IOException | RuntimeException e) {
-                String message = e instanceof IOException && e.getMessage() != null
-                        && e.getMessage().matches("^[\\u4e00-\\u9fff].*") ? e.getMessage() : "无法导入，请检查文件和剩余空间";
+                int message = e instanceof TrackLibrary.ImportFailure failure
+                        ? failure.reason : R.string.import_error;
                 main.post(() -> {
                     importResult = message;
                     importing = false;
@@ -311,20 +317,20 @@ public final class MusicActivity extends NightActivity {
 
     private void remove(TrackLibrary.Track track) {
         stopPreview();
-        dialog("移除这首音乐？", "将移除「" + track.title + "」的应用内副本，不会删除手机原文件。"
-                + (track.id.equals(library.selected().id) ? "移除后会改用晨间木琴。" : ""))
-                .setPositiveButton("移除", (d, which) -> {
+        dialog(getString(R.string.remove_question), getString(R.string.remove_detail, track.title(this))
+                + (track.id.equals(library.selected().id) ? "\n" + getString(R.string.use_default) : ""))
+                .setPositiveButton(getString(R.string.remove), (d, which) -> {
                     if (MonitorService.busy()) return;
-                    if (!library.delete(track)) toast("移除失败，请稍后重试");
+                    if (!library.delete(track)) toast(getString(R.string.remove_failed));
                     tracks = library.tracks();
                     rebuild();
-                }).setNegativeButton("取消", null).show();
+                }).setNegativeButton(getString(R.string.cancel), null).show();
     }
 
     private void checkState() {
         if (MonitorService.busy()) {
             stopPreview();
-            toast("已经开始监听，试听已关闭");
+            toast(getString(R.string.preview_closed));
             finish();
             return;
         }
@@ -333,15 +339,15 @@ public final class MusicActivity extends NightActivity {
             lastVolume = currentVolume;
             volume.setText(getString(R.string.volume, currentVolume));
             volume.setTextColor(currentVolume == 0 ? GOLD : SUB);
-            ((View) volume.getParent()).setContentDescription("调节系统闹钟音量，当前 " + currentVolume + "%");
+            ((View) volume.getParent()).setContentDescription(getString(R.string.current_volume, currentVolume));
         }
-        if (shownBusy != importing || importResult != null) {
+        if (shownBusy != importing || importResult != 0) {
             shownBusy = importing;
-            label(add, importing ? "导入中…" : "导入音乐", R.drawable.ic_import_audio, ACCENT);
+            label(add, getString(importing ? R.string.import_short : R.string.import_music), R.drawable.ic_import_audio, ACCENT);
             add.setEnabled(!importing);
-            if (importResult != null) {
-                toast(importResult);
-                importResult = null;
+            if (importResult != 0) {
+                toast(getString(importResult));
+                importResult = 0;
                 if (imported) {
                     group = 3;
                     tracks = library.tracks();

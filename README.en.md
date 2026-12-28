@@ -1,0 +1,93 @@
+# TingYe · 听夜
+
+[简体中文](README.md) · **English** · [Download APK](https://github.com/AlexWangDa/TingYe/releases/download/v1.2.0/TingYe-1.2.0.apk) · [Illustrated guide](https://github.com/AlexWangDa/TingYe/releases/download/v1.2.0/TingYe-Guide-en.pdf) · [All releases](https://github.com/AlexWangDa/TingYe/releases)
+
+TingYe is an offline Android app that plays an alarm after repeated loud sounds at night. By default, it listens from **22:00 to 07:00** and plays music after **3 distinct sounds in 10 seconds**. You can change the hours, test the trigger silently and choose from 12 sounds or import your own audio.
+
+<p>
+  <img src="docs/screenshots/en-home.png" width="31%" alt="TingYe home and listening hours">
+  <img src="docs/screenshots/en-schedule.png" width="31%" alt="Overnight timeline and background settings">
+  <img src="docs/screenshots/en-music.png" width="31%" alt="Alarm sound library and preview controls">
+</p>
+
+Requires Android 8.0 or later, a microphone and a working speaker. The application ID is `cn.tingye.wakeup`. TingYe has no internet permission and never saves microphone recordings.
+
+## Before using TingYe
+
+Frequent shouting during sleep or difficulty waking up are reasons to speak with a sleep specialist. Trying to wake someone during a sleep terror may increase distress. Ask whether a sound alarm is appropriate for you. See the [Mayo Clinic overview](https://www.mayoclinic.org/diseases-conditions/sleep-terrors/symptoms-causes/syc-20353524) and [NHS guidance on night terrors and nightmares](https://www.nhs.uk/conditions/night-terrors/).
+
+TingYe measures sound levels. It cannot identify a speaker, a nightmare or a sleep condition. It can miss events or play the alarm by mistake, and cannot tell whether you woke up. Do not rely on it as your only safeguard.
+
+## Install and choose a language
+
+Download **TingYe-1.2.0.apk** from the [GitHub release](https://github.com/AlexWangDa/TingYe/releases/tag/v1.2.0). On Android, open the APK and follow the installation prompts. If you granted your file manager permission to install apps, you can turn that permission off afterward.
+
+Tap the **globe** at the top right of the home screen. Choose **System default**, **简体中文** or **English**. By default, a Chinese system uses Simplified Chinese. English is the fallback for other unsupported languages. Android 13 and later also offer a per-app language setting. On older versions, the launcher label may keep the system language.
+
+The official 1.0.0, 1.1.0 and 1.2.0 packages use the same signing certificate. To keep your preferences, local history and imported sounds, install the new version directly over the old one. An update can stop the listening service. Open TingYe afterward and tap **Resume schedule** if prompted.
+
+## Set up for the night
+
+1. Open **Schedule**. Set your local start and end times, which can span midnight, and tap **Save settings**. The two times must differ.
+2. Allow notifications and background activity. Under **Schedule**, check **App battery settings**. If background processing is restricted, try Unrestricted. On Android 12 and later, use **Exact alarms** to allow alarms and reminders. Without that access the start may be delayed during sleep.
+3. Under **Alarm sound**, lower the phone’s alarm volume first. Tap a title to select it and press play to preview it. Confirm where the sound plays with your usual Bluetooth, headphones and Do Not Disturb settings.
+4. Place the phone by your bed with the mic and speaker clear. Tap **Sound test**. Allow microphone access while using the app. Say “ah” a few times, pausing for about a second. Watch the meter and count. You do not need to shout. This test is silent and ends when you leave the page.
+5. Tap **Enable schedule** on the home screen. Saving hours alone does not start the service. Check for **Listening** or **On standby** before locking the screen. Outside your chosen hours the microphone is released.
+6. Test a short daytime schedule first. Set a start a few minutes ahead and an end shortly afterward. Lock the screen, check the status notification, test the alarm at a comfortable volume and check that the mic turns off. Restore your overnight hours afterward.
+
+For manual use, turn off **Use daily schedule**, save and tap **Start listening**. You must stop manual listening yourself.
+
+## How it works
+
+| Status | Meaning |
+| --- | --- |
+| Sleep well | No session. Tap the main button to start. |
+| On standby | The daily service is waiting. The microphone is off and the app holds no CPU wake lock. |
+| Listening | The microphone is active. You can switch apps or lock the screen. |
+| Listening paused | The microphone may be muted or busy. Check access and other apps while TingYe retries. |
+| Alarm playing | Capture is paused. Tap **I’m awake** on the home screen or notification to silence the alarm. |
+| Alarm stopped | Listening resumes after 30 seconds. You can also tap **Resume now**. |
+| Schedule paused | The hours are saved, but the service stopped. Tap **Resume schedule**. |
+
+**Disable schedule** cancels future starts without erasing the saved hours. At the end of a scheduled window, audio playback and recording stop. You can edit alarm sounds and trigger settings when the microphone is off.
+
+The trigger accepts 2 to 6 loud sounds within 5 to 30 seconds. A sound needs about 240 ms above the threshold. Brief gaps totaling up to 80 ms are allowed. There must be about 400 ms of quiet before another sound counts. A continuous sound counts only once. Sensitivity 50 corresponds to roughly −30 dBFS, a digital input level that does not measure room loudness in dB SPL.
+
+If speech, television or snoring triggers the alarm, lower sensitivity or increase the required count. If you rarely reach the yellow line, try increasing sensitivity. Always test at the actual distance from your bed.
+
+## Music
+
+There are three groups of four bundled tracks. The default is **Daybreak Piano**. Previews last up to 20 seconds. The alarm fades in over 6 seconds by default and loops for 30 seconds, 1 minute, 2 minutes or 3 minutes. Vibration is optional on supported hardware. TingYe uses the alarm volume and does not override Do Not Disturb.
+
+Go to **Alarm sound → Import**. Choose a supported file such as MP3, M4A, WAV or OGG, up to 100 MiB. TingYe checks it and stores a private offline copy under **Mine**. Deleting the copy leaves the original intact. If the selected file is missing or cannot play, TingYe tries **Morning Marimba**. Preview the opening of any imported track before relying on it.
+
+## Background operation and privacy
+
+A user-started foreground service keeps a visible notification when notifications are allowed. While listening, the app uses a time-limited partial wake lock, which consumes battery. The schedule follows the phone’s local clock and is recalculated after clock and time zone changes. Manufacturer policies, permission changes, other apps, calls, audio routing and system restarts may interrupt operation.
+
+After a restart, force-stop, update or service interruption, open the app and check its status. It can post a reminder when Android allows it. It will not silently start a new microphone service at boot. See Android’s [foreground service restrictions](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start) and [alarm scheduling guidance](https://developer.android.com/develop/background-work/services/alarms/schedule).
+
+The app handles short audio buffers in memory and does not save or upload microphone audio. There is no analytics SDK. Optional history stores start and end times, the alarm count, the most recent 30 alarm times and the last microphone interruption for up to seven sessions. Turning history off clears those entries. Uninstalling removes local settings, history and imported copies. Links in the user guide open in an external browser only when selected.
+
+## Build and test
+
+Open the project in Android Studio or set `ANDROID_HOME` and use JDK 17 or 21 with Android SDK Platform 36 and Build Tools 35.0.0. The included Gradle 8.14.9 wrapper downloads public build dependencies on first use. On Windows use `gradlew.bat`.
+
+```sh
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :app:assembleRelease
+```
+
+The debug package uses a separate `.debug` ID. To run device tests, connect a dedicated test device and run `./gradlew :app:connectedDebugAndroidTest`. The audio-input test is opt-in and documented in [test notes](docs/验证记录.md).
+
+Optional framework tests use JDK 21 and Robolectric. Set `uiSdk` to 26, 31, 33, 34, 35 or 36.
+
+```sh
+./gradlew -PuiSdk=35 :app:testDebugUnitTest --tests cn.tingye.wakeup.AndroidUiTest
+```
+
+The release build is unsigned unless you provide your own `TINGYE_KEYSTORE`, `TINGYE_STORE_PASS` and `TINGYE_KEY_PASS` environment variables with the alias `tingye`. A build signed with a different certificate cannot update the official releases. Keep signing keys and passwords private.
+
+## License
+
+Copyright (c) 2026 AlexWangDa. Distributed under the [MIT License](LICENSE). Include its copyright and permission notice with copies or substantial portions. See [third-party notices](THIRD_PARTY_NOTICES.md) for the font and Gradle Wrapper. The in-app guide includes credits and license texts.
