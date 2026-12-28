@@ -25,7 +25,8 @@ def check(ok, message):
         raise SystemExit(message)
 info = check_output([aapt, 'dump', 'badging', apk], text=True)
 for item in ["package: name='cn.tingye.wakeup'", "sdkVersion:'26'",
-             "targetSdkVersion:'36'", "application-label:'听夜'"]:
+             "targetSdkVersion:'36'", "application-label:'听夜'",
+             "versionCode='2'", "versionName='1.1.0'"]:
     check(item in info, '缺少发布标记 ' + item)
 check('application-debuggable' not in info, '发布包允许调试')
 permissions = set(re.findall(r"uses-permission[^:]*: name='([^']+)'", info))
@@ -36,6 +37,9 @@ needed = {'android.permission.' + p for p in (
 check(needed == permissions, '请检查权限变化 ' + repr(needed ^ permissions))
 with ZipFile(apk) as z:
     check(z.testzip() is None, '安装包文件损坏')
+    for name in ('assets/NotoSerifSC-SemiBold.ttf','assets/OFL.txt'):
+        check(z.read(name) == (project / 'app/src/main' / name).read_bytes(),
+              '内置字形或授权说明不一致 ' + name)
     audio = [e for e in z.infolist() if e.filename.endswith('.ogg')]
     check(len(audio) == 12, '内置铃声数量不符')
     check(all(e.compress_type == 0 for e in audio), '铃声需支持 openRawResourceFd')

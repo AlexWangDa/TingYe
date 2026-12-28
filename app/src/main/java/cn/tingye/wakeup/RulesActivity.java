@@ -43,7 +43,7 @@ public final class RulesActivity extends MicActivity implements Microphone.Liste
         toolbar.addView(link("恢复默认", 0, v -> change(Rule.DEFAULT)));
         reviewPanel();
         space(body, 18);
-        body.addView(heading("多次超过音量门槛才唤醒"));
+        body.addView(heading("满足以下条件才响铃"));
         space(body, 11);
         LinearLayout controls = card();
         controls.addView(stepper("触发次数", true), line());
@@ -136,6 +136,8 @@ public final class RulesActivity extends MicActivity implements Microphone.Liste
                 v -> adjust(isCount, -1));
         ImageButton plus = iconButton(R.drawable.ic_plus, "增加" + title, ACCENT,
                 v -> adjust(isCount, 1));
+        roundButton(minus, NEST, 33);
+        roundButton(plus, NEST, 33);
         TextView value = centered("", 16, TEXT, true);
         value.setMinWidth(dp(64));
         value.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -198,7 +200,7 @@ public final class RulesActivity extends MicActivity implements Microphone.Liste
 
     private void displayTest() {
         if (input == null) {
-            feedback.setText("将手机放在床边，分开说几声“啊”，观察计数。测试时不会播放音乐。");
+            feedback.setText("把手机放在床边，间隔一秒说几声“啊”，看看计数有没有变化。测试不会响铃。");
             feedback.setTextColor(SUB);
             count.setText(getString(R.string.hits, 0, rule.times));
             count.setTextColor(ACCENT);

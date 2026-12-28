@@ -53,6 +53,11 @@ public final class HistoryActivity extends NightActivity {
         clear.setVisibility(items.length() > 0 ? View.VISIBLE : View.GONE);
         if (items.length() == 0) {
             space(body, 38);
+            LinearLayout mark = horizontal();
+            mark.setGravity(android.view.Gravity.CENTER);
+            mark.addView(brandMark(60));
+            body.addView(mark, new LinearLayout.LayoutParams(MATCH, dp(80)));
+            space(body, 14);
             TextView empty = centered(history.enabled() ? "暂无监听记录" : "已关闭记录", 18, TEXT, true);
             body.addView(empty, line());
             space(body, 12);

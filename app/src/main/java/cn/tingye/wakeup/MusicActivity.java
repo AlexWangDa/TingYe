@@ -3,6 +3,9 @@ package cn.tingye.wakeup;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
@@ -59,22 +62,23 @@ public final class MusicActivity extends NightActivity {
         add = link("导入音乐", R.drawable.ic_import_audio, v -> pick());
         toolbar.addView(add);
         selectedName = text("", 14, SUB, false);
+        leading(selectedName, R.drawable.ic_music, LILAC, 18, 8);
         selectedName.setMaxLines(2);
         selectedName.setEllipsize(TextUtils.TruncateAt.END);
         body.addView(selectedName, line());
-        space(body, 12);
+        space(body, 13);
         categories();
-        space(body, 8);
-        listing = card();
+        space(body, 9);
+        listing = vertical();
         body.addView(listing, line());
         space(body, 10);
-        body.addView(text("点名称选用，点播放按钮试听。可导入 100 MB 以内的手机音频。", 13, MUTED, false), line());
+        body.addView(text("点曲名选用，点右侧按钮试听。可导入 100 MB 以内的手机音频。", 13, MUTED, false), line());
         space(body, 22);
         body.addView(heading("播放设置"));
         space(body, 10);
         LinearLayout options = card();
         LinearLayout top = horizontal();
-        top.setMinimumHeight(dp(62));
+        top.setMinimumHeight(dp(58));
         top.setPadding(dp(17), dp(9), dp(13), dp(9));
         top.setBackground(ripple(CLEAR, 12));
         TextView title = text("系统闹钟音量", 16, TEXT, false);
@@ -105,8 +109,6 @@ public final class MusicActivity extends NightActivity {
     private void categories() {
         RadioGroup groupBar = new RadioGroup(this);
         groupBar.setOrientation(RadioGroup.HORIZONTAL);
-        groupBar.setBackground(rounded(PANEL, 17));
-        groupBar.setPadding(dp(4), dp(4), dp(4), dp(4));
         for (int i = 0; i < tabs.length; i++) {
             RadioButton tab = new RadioButton(this);
             tab.setId(View.generateViewId());
@@ -132,6 +134,15 @@ public final class MusicActivity extends NightActivity {
         body.addView(groupBar, line());
     }
 
+    private Drawable categoryMark(boolean selected) {
+        Drawable feedback = ripple(CLEAR, 10);
+        if (!selected) return feedback;
+        LayerDrawable result = new LayerDrawable(new Drawable[]{feedback, rounded(GOLD, 2)});
+        result.setLayerGravity(1, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
+        result.setLayerSize(1, dp(26), dp(3));
+        return result;
+    }
+
     private void showLength() {
         lengths.removeAllViews();
         int index = 1;
@@ -154,30 +165,45 @@ public final class MusicActivity extends NightActivity {
         selectedName.setText(getString(R.string.selected_music, current.title));
         for (int i = 0; i < tabs.length; i++) {
             tabs[i].setChecked(group == i);
-            tabs[i].setTextColor(group == i ? INK : SUB);
-            tabs[i].setBackground(ripple(group == i ? ACCENT : CLEAR, 14));
+            tabs[i].setTextColor(group == i ? GOLD : SUB);
+            tabs[i].setTypeface(group == i ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            tabs[i].setBackground(categoryMark(group == i));
         }
         listing.removeAllViews();
         int n = 0;
         for (TrackLibrary.Track t : tracks) {
             if (t.category != group) continue;
-            if (n++ > 0) divider(listing, 50);
+            if (n++ > 0) space(listing, 3);
             boolean chosen = t.id.equals(current.id);
             boolean active = t.id.equals(playing);
             LinearLayout row = horizontal();
-            row.setPadding(dp(3), dp(2), dp(7), dp(2));
+            row.setPadding(0, dp(2), dp(6), dp(2));
+            if (chosen || active) {
+                row.setBackground(rounded(chosen ? 0xFF202B48 : PANEL, 14));
+            }
             LinearLayout selector = horizontal();
-            selector.setMinimumHeight(dp(57));
+            selector.setMinimumHeight(dp(66));
             selector.setBackground(ripple(CLEAR, 12));
-            selector.setPadding(dp(12), dp(8), dp(5), dp(8));
-            selector.addView(icon(chosen ? R.drawable.ic_check : R.drawable.ic_circle,
-                    chosen ? MINT : MUTED, 20));
-            space(selector, 11);
-            TextView title = text(t.title, 16, chosen ? MINT : TEXT, chosen);
+            selector.setPadding(dp(10), dp(8), dp(4), dp(8));
+            TrackCover cover = new TrackCover(this, t);
+            selector.addView(cover, square(46));
+            space(selector, 13);
+            LinearLayout labels = vertical();
+            TextView title = text(t.title, 16, chosen ? GOLD : TEXT, chosen);
             title.setMaxLines(3);
             title.setEllipsize(TextUtils.TruncateAt.END);
             decorative(title);
-            selector.addView(title, weight());
+            labels.addView(title, line());
+            space(labels, 4);
+            String subtitle = cover.length() + (active ? "   ·   试听中" : chosen ? "   ·   已选用" : "");
+            TextView detail = text(subtitle, 12, active ? MINT : SUB, false);
+            decorative(detail);
+            labels.addView(detail, line());
+            selector.addView(labels, weight());
+            if (chosen && !largeFont() && t.builtIn()) {
+                selector.addView(icon(R.drawable.ic_check, GOLD, 19));
+                space(selector, 5);
+            }
             selector.setSelected(chosen);
             asButton(selector, (chosen ? "已选用，" : "选用") + t.title, v -> {
                 library.select(t);
@@ -189,16 +215,19 @@ public final class MusicActivity extends NightActivity {
                 row.addView(iconButton(R.drawable.ic_bin, "移除" + t.title, MUTED, v -> remove(t)));
             }
             ImageButton listen = iconButton(active ? R.drawable.ic_stop : R.drawable.ic_play,
-                    (active ? "停止试听" : "试听") + t.title, active ? INK : ACCENT,
+                    (active ? "停止试听" : "试听") + t.title, active || chosen ? INK : ACCENT,
                     v -> { if (active) stopPreview(); else preview(t); });
-            listen.setPadding(dp(14), dp(14), dp(14), dp(14));
-            if (active) listen.setBackground(ripple(ACCENT, 24));
+            listen.setPadding(dp(active ? 14 : 15), dp(14), dp(active ? 14 : 13), dp(14));
+            roundButton(listen, active ? MINT : chosen ? GOLD : NEST, 36);
             row.addView(listen);
             listing.addView(row, line());
         }
         if (n == 0) {
             LinearLayout empty = vertical();
             empty.setPadding(dp(18), dp(22), dp(18), dp(18));
+            empty.setGravity(Gravity.CENTER_HORIZONTAL);
+            empty.addView(icon(R.drawable.ic_import_audio, LILAC, 38));
+            space(empty, 15);
             empty.addView(centered("还没有导入音乐", 17, TEXT, true), line());
             space(empty, 9);
             empty.addView(centered("可选 MP3、M4A、WAV 等音频。文件会复制到本机，导入后无需联网。", 14, SUB, false), line());

@@ -1,6 +1,8 @@
 # 听夜
 
-一款离线的安卓夜间声音提醒工具。它在指定时段用麦克风计算音量，检测到几次分开的较大声响后，播放你选的音乐。支持 Android 8.0 及以上，需要手机有麦克风和可用扬声器。安装包名为 `TingYe-1.0.0.apk`，应用 ID 为 `cn.tingye.wakeup`。
+一款离线的安卓夜间声音提醒工具。它在指定时段用麦克风计算音量，检测到几次分开的较大声响后，播放你选的音乐。支持 Android 8.0 及以上，需要手机有麦克风和可用扬声器。安装包名为 `TingYe-1.1.0.apk`，应用 ID 为 `cn.tingye.wakeup`。
+
+1.1.0 重新排版了首页和设置页，新增每日时长、跨午夜时间轴、12 款配套铃声封面和试听状态。已安装本项目 1.0.0 签名版时，直接打开新版安装包并选择更新即可保留本机设置及自选音乐。更新会结束正在运行的服务，更新后请在首页检查并恢复定时监听。
 
 **先确认唤醒方式适合自己。** 经常在睡眠中喊叫、很难叫醒，建议尽快到睡眠医学科评估，询问医生是否适合用声音唤醒。噩梦和夜惊可能有不同表现，若属于夜惊，强行叫醒可能使人更加不安。参见 [妙佑医疗国际的睡惊症说明](https://www.mayoclinic.org/zh-hans/diseases-conditions/sleep-terrors/symptoms-causes/syc-20353524) 和 [英国 NHS 的夜惊与噩梦指南](https://www.nhs.uk/conditions/night-terrors/)。听夜不了解睡眠状态，可能误响、漏响，也无法确认你是否醒来。请勿将它当作唯一照护或求助手段。
 
@@ -73,6 +75,12 @@
 ```
 
 第二条命令需要连接安卓测试设备或模拟器。Windows 请使用 `gradlew.bat`。调试安装包路径为 `app/build/outputs/apk/debug/app-debug.apk`，应用 ID 带 `.debug`，和正式版隔离。测试不需要用户的音乐文件。
+
+如需在电脑上测试安卓界面，可用 JDK 21 运行下面的可选测试。可将 35 替换为 26、31、33、34 或 36。首次运行会下载相应的 Robolectric 测试依赖，不会打开电脑的麦克风。这些依赖不会加入 APK。
+
+```sh
+./gradlew -PuiSdk=35 :app:testDebugUnitTest --tests cn.tingye.wakeup.AndroidUiTest
+```
 
 运行 `./gradlew :app:assembleRelease` 可生成发布构建。源码包不包含签名私钥或口令。使用自己的密钥签名时，可通过环境变量 `TINGYE_KEYSTORE`、`TINGYE_STORE_PASS`、`TINGYE_KEY_PASS` 指定密钥库路径和凭据，别名为 `tingye`。签名不同的版本无法直接覆盖本次安装包。不要把密钥、口令或个人音频提交到项目中。
 

@@ -37,13 +37,13 @@ public final class MainActivity extends MicActivity {
         super.onCreate(saved);
         notifications = getSystemService(NotificationManager.class);
         lake(true);
-        toolbar.addView(icon(R.drawable.ic_wave, ACCENT, 25));
-        space(toolbar, 9);
-        TextView brand = text("听夜", 22, TEXT, true);
-        brand.setLetterSpacing(.045f);
+        toolbar.addView(brandMark(30));
+        space(toolbar, 7);
+        TextView brand = displayTitle("听夜", 21);
+        brand.setGravity(Gravity.START);
         toolbar.addView(brand, weight());
-        toolbar.addView(iconButton(R.drawable.ic_history, "监听记录", TEXT, v -> open(HistoryActivity.class)));
-        toolbar.addView(iconButton(R.drawable.ic_help, "使用指南", TEXT, v -> open(GuideActivity.class)));
+        toolbar.addView(skyAction(R.drawable.ic_history, "监听记录", v -> open(HistoryActivity.class)));
+        toolbar.addView(skyAction(R.drawable.ic_help, "使用指南", v -> open(GuideActivity.class)));
     }
 
     @Override protected void onResume() {
@@ -95,14 +95,12 @@ public final class MainActivity extends MicActivity {
     }
 
     private void title(String title, String hint) {
-        space(body, 6);
-        TextView top = centered(title, 29, TEXT, true);
-        top.setLetterSpacing(.04f);
+        TextView top = displayTitle(title, title.length() > 5 ? 25 : 30);
         body.addView(top, line());
-        space(body, 9);
+        space(body, 8);
         subtitle = centered(hint, 14, SUB, false);
         body.addView(subtitle, line());
-        space(body, 23);
+        space(body, 20);
     }
 
     private String beginLabel() {
@@ -139,7 +137,7 @@ public final class MainActivity extends MicActivity {
         });
         body.addView(warning, line());
         updateWarnings();
-        space(body, 12);
+        space(body, 10);
         LinearLayout settings = horizontal();
         settings.addView(heading("唤醒设置"), weight());
         Button test = link("声音测试", R.drawable.ic_wave, v -> {
@@ -151,9 +149,9 @@ public final class MainActivity extends MicActivity {
         body.addView(settings, line());
         space(body, 4);
         LinearLayout card = card();
-        card.addView(row(R.drawable.ic_time, "监听时段",
-                preferences.timed() ? preferences.window().shortLabel() : "手动启停",
-                v -> whenIdle(ScheduleActivity.class)), line());
+        View.OnClickListener edit = v -> whenIdle(ScheduleActivity.class);
+        card.addView(preferences.timed() ? hours(preferences.window(), edit)
+                : row(R.drawable.ic_time, "监听时段", "手动启停", edit), line());
         divider(card, 52);
         card.addView(row(R.drawable.ic_tuning, "触发规则", preferences.rule().summary(),
                 v -> whenIdle(RulesActivity.class)), line());
@@ -171,12 +169,55 @@ public final class MainActivity extends MicActivity {
         privacy();
     }
 
+    /** The entire time strip opens the same editor, including both endpoints. */
+    private View hours(ListeningWindow window, View.OnClickListener edit) {
+        if (largeFont()) return row(R.drawable.ic_time, "监听时段", window.fullLabel(), edit);
+        LinearLayout box = vertical();
+        box.setBackground(ripple(CLEAR, 14));
+        box.setPadding(dp(17), dp(15), dp(13), dp(13));
+        LinearLayout info = horizontal();
+        info.addView(icon(R.drawable.ic_time, GOLD, 22));
+        space(info, 13);
+        TextView name = text("监听时段", 16, TEXT, false);
+        decorative(name);
+        info.addView(name, weight());
+        TextView duration = text("每天 " + TimeBand.length(window), 13, SUB, false);
+        decorative(duration);
+        info.addView(duration);
+        space(info, 5);
+        info.addView(icon(R.drawable.ic_right, MUTED, 17));
+        box.addView(info, line());
+        space(box, 9);
+        LinearLayout clocks = horizontal();
+        clocks.setPadding(0, 0, dp(4), 0);
+        int size = widthDp() < 355 ? 24 : 27;
+        TextView start = clockText(window.start, size);
+        decorative(start);
+        clocks.addView(start);
+        space(clocks, 10);
+        clocks.addView(new TimeBand(this, window, true), new LinearLayout.LayoutParams(0, dp(30), 1f));
+        space(clocks, 10);
+        if (window.end < window.start) {
+            TextView tomorrow = text("次日", 12, SUB, false);
+            tomorrow.setPadding(0, dp(6), 0, 0);
+            decorative(tomorrow);
+            clocks.addView(tomorrow);
+            space(clocks, 6);
+        }
+        TextView end = clockText(window.end, size);
+        decorative(end);
+        clocks.addView(end);
+        box.addView(clocks, line());
+        asButton(box, "监听时段，每天 " + window.fullLabel() + "，共 " + TimeBand.length(window), edit);
+        return box;
+    }
+
     private void whenIdle(Class<? extends NightActivity> next) {
         if (!MonitorService.busy() && first.isEnabled()) open(next);
     }
 
     private void privacy() {
-        space(body, 21);
+        space(body, 17);
         TextView privacy = centered("声音仅在本机处理，不保存录音", 13, MUTED, false);
         leading(privacy, R.drawable.ic_shield, MUTED, 16, 6);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(WRAP, WRAP);
@@ -256,7 +297,7 @@ public final class MainActivity extends MicActivity {
         if (ringing || resting) {
             first = button(ringing ? "我醒了" : "立即恢复监听", ringing ? R.drawable.ic_sun : R.drawable.ic_mic,
                     true, v -> MonitorService.command(this, ringing ? MonitorService.QUIET : MonitorService.RESUME));
-            if (ringing) first.setBackground(ripple(GOLD, 32));
+            if (ringing) first.setMinHeight(dp(68));
             body.addView(first, line());
             space(body, 10);
             body.addView(button(stop, R.drawable.ic_stop, false,
@@ -267,7 +308,6 @@ public final class MainActivity extends MicActivity {
             return;
         }
         first = button(stop, R.drawable.ic_stop, false, v -> MonitorService.command(this, MonitorService.STOP));
-        first.setBackground(ripple(NEST, 32));
         first.setMinHeight(dp(58));
         body.addView(first, line());
         space(body, 22);
@@ -295,8 +335,7 @@ public final class MainActivity extends MicActivity {
         if (session.timed) {
             space(body, 14);
             LinearLayout timer = card();
-            timer.addView(row(R.drawable.ic_time, "监听时段", session.window.shortLabel(),
-                    v -> open(ScheduleActivity.class)), line());
+            timer.addView(hours(session.window, v -> open(ScheduleActivity.class)), line());
             body.addView(timer, line());
         }
         space(body, 12);

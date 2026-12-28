@@ -28,11 +28,13 @@ public final class GuideActivity extends NightActivity {
         topic("停铃与继续监听", "点「我醒了」立即停铃，30 秒后再监听。无人操作时音乐会在设定时长后停止。到达定时结束时间会停止音乐和监听。点「关闭定时监听」会同时取消后续的自动开启。");
         topic("本机隐私", "听夜没有联网权限，只在内存中短暂处理声音，不保存录音。可在「监听记录」关闭时间记录。导入音乐保存在应用内，删除副本不影响手机原文件。");
         topic("关于睡眠", "频繁在睡眠中大喊、难以叫醒，建议到睡眠医学科评估。若是夜惊，强行唤醒可能加重不安。请先向医生确认音乐唤醒是否适合你。听夜可能误报或漏报，不能保证叫醒你，也不能替代医疗评估或照护。");
-        body.addView(centered("听夜  1.0", 13, MUTED, false), line());
+        body.addView(centered("听夜  1.1.0", 13, MUTED, false), line());
     }
 
     private void topic(String title, String detail) {
-        body.addView(heading(title));
+        android.widget.TextView name = heading(title);
+        name.setTextColor(title.equals("关于睡眠") ? GOLD : ACCENT);
+        body.addView(name);
         space(body, 7);
         body.addView(paragraph(detail), line());
         space(body, 20);

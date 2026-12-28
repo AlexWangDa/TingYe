@@ -13,6 +13,7 @@ import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.media.AudioManager;
 import android.net.Uri;
@@ -44,15 +45,16 @@ import android.widget.Toast;
 abstract class NightActivity extends Activity {
     static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
-    static final int BG = 0xFF0D1326;
-    static final int PANEL = 0xFF19223C;
-    static final int NEST = 0xFF253354;
-    static final int STROKE = 0xFF354363;
+    static final int BG = 0xFF0C1224;
+    static final int PANEL = 0xFF171F38;
+    static final int NEST = 0xFF263556;
+    static final int STROKE = 0xFF303C5C;
     static final int TEXT = 0xFFF4F6FF;
     static final int SUB = 0xFFBEC9E5;
     static final int MUTED = 0xFF9FACCD;
-    static final int ACCENT = 0xFFB3C6FF;
-    static final int GOLD = 0xFFFFD69C;
+    static final int ACCENT = 0xFFB5C8FF;
+    static final int GOLD = 0xFFFFD7A4;
+    static final int LILAC = 0xFFD0BCFF;
     static final int MINT = 0xFF8EE1CC;
     static final int ROSE = 0xFFFFB8B2;
     static final int INK = 0xFF122040;
@@ -66,6 +68,7 @@ abstract class NightActivity extends Activity {
     LinearLayout toolbar;
     int gutter;
     private View topSpace;
+    private static Typeface titleFace;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -119,15 +122,16 @@ abstract class NightActivity extends Activity {
     void page(String title) {
         topSpace = space(column, 24);
         toolbar = horizontal();
-        toolbar.setPadding(dp(Math.max(4, gutter - 12)), dp(5), dp(gutter), dp(5));
+        toolbar.setPadding(dp(Math.max(4, gutter - 12)), dp(6), dp(gutter-6), dp(6));
         toolbar.addView(iconButton(R.drawable.ic_back, "返回", TEXT, v -> finish()));
         TextView heading = text(title, 21, TEXT, true);
+        heading.setLetterSpacing(.025f);
         heading.setPadding(dp(5), dp(4), 0, dp(4));
         if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
         toolbar.addView(heading, weight());
         column.addView(toolbar, line());
         body = vertical();
-        body.setPadding(dp(gutter), dp(12), dp(gutter), dp(34));
+        body.setPadding(dp(gutter), dp(10), dp(gutter), dp(30));
         column.addView(body, line());
     }
 
@@ -136,10 +140,10 @@ abstract class NightActivity extends Activity {
         FrameLayout scene = new FrameLayout(this);
         int width = Math.min(560, widthDp());
         boolean landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
-        int sceneHeight = Math.round(width * .765f);
-        if (landscape) sceneHeight = 190;
-        else if (getResources().getConfiguration().screenHeightDp < 705) sceneHeight -= 23;
-        sceneHeight = Math.max(188, Math.min(365, sceneHeight));
+        int sceneHeight = Math.round(width * .75f);
+        if (landscape) sceneHeight = 198;
+        else if (getResources().getConfiguration().screenHeightDp < 705) sceneHeight -= 22;
+        sceneHeight = Math.max(205, Math.min(338, sceneHeight));
         ImageView illustration = new ImageView(this);
         illustration.setImageResource(R.drawable.lake);
         illustration.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -147,20 +151,22 @@ abstract class NightActivity extends Activity {
         scene.addView(illustration, new FrameLayout.LayoutParams(MATCH, MATCH));
         View shade = new View(this);
         shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x000D1326, 0x880D1326, BG}));
-        scene.addView(shade, new FrameLayout.LayoutParams(MATCH, dp(sceneHeight * .27f), Gravity.BOTTOM));
+                new int[]{0x000C1224, 0x410C1224, 0xBD0C1224, 0xF20C1224, BG}));
+        scene.addView(shade, new FrameLayout.LayoutParams(MATCH, dp(sceneHeight * .38f), Gravity.BOTTOM));
         LinearLayout roof = vertical();
         topSpace = space(roof, 24);
         toolbar = horizontal();
-        toolbar.setPadding(dp(gutter), dp(6), dp(Math.max(4, gutter - 10)), 0);
+        toolbar.setPadding(dp(gutter), dp(4), dp(Math.max(4, gutter - 7)), 0);
         if (withToolbar) {
             roof.addView(toolbar, line());
             scene.addView(roof, new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP));
         }
         column.addView(scene, new LinearLayout.LayoutParams(MATCH, dp(sceneHeight)));
         body = vertical();
-        body.setPadding(dp(gutter), dp(2), dp(gutter), dp(24));
-        column.addView(body, line());
+        body.setPadding(dp(gutter), 0, dp(gutter), dp(22));
+        LinearLayout.LayoutParams layout = line();
+        layout.topMargin = -dp(Math.min(71, sceneHeight * .248f));
+        column.addView(body, layout);
     }
 
     int widthDp() { return getResources().getConfiguration().screenWidthDp; }
@@ -215,8 +221,10 @@ abstract class NightActivity extends Activity {
 
     LinearLayout card() {
         LinearLayout c = vertical();
-        GradientDrawable fill = rounded(PANEL, 20);
-        fill.setStroke(Math.max(1, dp(.6f)), 0xFF293654);
+        GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF1A2541, PANEL});
+        fill.setCornerRadius(dp(16));
+        fill.setStroke(Math.max(1, dp(.5f)), 0xFF2C3959);
         c.setBackground(fill);
         c.setClipToOutline(true);
         return c;
@@ -246,6 +254,35 @@ abstract class NightActivity extends Activity {
         TextView v = text(label, size, color, bold);
         v.setGravity(Gravity.CENTER);
         return v;
+    }
+
+    TextView displayTitle(String label, int size) {
+        TextView v = centered(label, size, 0xFFFFF6E8, false);
+        if (titleFace == null) {
+            titleFace = Typeface.createFromAsset(getAssets(), "NotoSerifSC-SemiBold.ttf");
+        }
+        v.setTypeface(titleFace);
+        v.setLetterSpacing(.075f);
+        if (Build.VERSION.SDK_INT >= 28) v.setAccessibilityHeading(true);
+        return v;
+    }
+
+    ImageView brandMark(int side) {
+        ImageView view = new ImageView(this);
+        view.setImageResource(R.drawable.ic_moon);
+        view.setScaleX(1.78f);
+        view.setScaleY(1.78f);
+        view.setLayoutParams(square(side));
+        decorative(view);
+        return view;
+    }
+
+    TextView clockText(int minute, int size) {
+        TextView t = text(ListeningWindow.time(minute), size, TEXT, false);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setFontFeatureSettings("tnum");
+        t.setLetterSpacing(-.018f);
+        return t;
     }
 
     TextView heading(String label) {
@@ -289,15 +326,38 @@ abstract class NightActivity extends Activity {
         return b;
     }
 
+    void roundButton(ImageButton button, int fill, int size) {
+        int inset = dp((48 - size) / 2f);
+        int l = button.getPaddingLeft(), t = button.getPaddingTop();
+        int r = button.getPaddingRight(), b = button.getPaddingBottom();
+        button.setBackground(new InsetDrawable(ripple(fill, 24), inset));
+        button.setPadding(l, t, r, b);
+    }
+
+    ImageButton skyAction(int res, String label, View.OnClickListener click) {
+        ImageButton b = iconButton(res, label, TEXT, click);
+        roundButton(b, 0x87111A35, 37);
+        b.setPadding(dp(13), dp(13), dp(13), dp(13));
+        return b;
+    }
+
+    private RippleDrawable moonlight() {
+        GradientDrawable color = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFFFFE7BF, GOLD, 0xFFF3C68E});
+        color.setCornerRadius(dp(18));
+        return new RippleDrawable(ColorStateList.valueOf(0x30132047), color,
+                rounded(Color.WHITE, 18));
+    }
+
     Button button(String label, int icon, boolean primary, View.OnClickListener click) {
         Button b = baseButton();
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, primary ? 17 : 15);
         b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setMinHeight(dp(primary ? 58 : 50));
-        b.setMinimumHeight(dp(primary ? 58 : 50));
+        b.setMinHeight(dp(primary ? 56 : 50));
+        b.setMinimumHeight(dp(primary ? 56 : 50));
         b.setPadding(dp(12), dp(11), dp(12), dp(11));
         b.setOnClickListener(click);
-        b.setBackground(ripple(primary ? ACCENT : NEST, 32));
+        b.setBackground(primary ? moonlight() : ripple(NEST, 16));
         label(b, label, icon, primary ? INK : ACCENT);
         return b;
     }
@@ -370,10 +430,12 @@ abstract class NightActivity extends Activity {
 
     LinearLayout row(int image, String label, String value, View.OnClickListener click) {
         LinearLayout row = horizontal();
-        row.setMinimumHeight(dp(63));
+        row.setMinimumHeight(dp(58));
         row.setPadding(dp(17), dp(11), dp(13), dp(11));
         row.setBackground(ripple(CLEAR, 12));
-        row.addView(icon(image, ACCENT, 22));
+        int tint = image == R.drawable.ic_music ? LILAC : image == R.drawable.ic_time
+                ? GOLD : image == R.drawable.ic_tuning || image == R.drawable.ic_shield ? MINT : ACCENT;
+        row.addView(icon(image, tint, 22));
         space(row, 13);
         TextView name = text(label, 16, TEXT, false);
         TextView end = text(value, 14, SUB, false);
@@ -412,7 +474,7 @@ abstract class NightActivity extends Activity {
         toggle.setTextColor(TEXT);
         toggle.setGravity(Gravity.CENTER_VERTICAL);
         toggle.setChecked(on);
-        toggle.setMinHeight(dp(63));
+        toggle.setMinHeight(dp(58));
         toggle.setPadding(dp(17), dp(10), dp(17), dp(10));
         toggle.setSwitchPadding(dp(10));
         toggle.setBackground(ripple(CLEAR, 12));

@@ -34,15 +34,13 @@ public final class AlarmActivity extends NightActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setVolumeControlStream(AudioManager.STREAM_ALARM);
         lake(false);
-        space(body, 12);
-        body.addView(centered("正在唤醒", 30, TEXT, true), line());
+        body.addView(displayTitle("正在唤醒", 30), line());
         space(body, 12);
         remaining = centered("", 15, SUB, false);
         body.addView(remaining, line());
         space(body, 26);
         Button awake = button("我醒了", R.drawable.ic_sun, true, v -> stop(MonitorService.QUIET));
         awake.setMinHeight(dp(70));
-        awake.setBackground(ripple(GOLD, 35));
         body.addView(awake, line());
         space(body, 14);
         body.addView(button(session.timed ? "关闭定时监听" : "结束监听", R.drawable.ic_stop, false,
