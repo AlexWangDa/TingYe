@@ -2,6 +2,7 @@ package cn.tingye.wakeup;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 
 final class Preferences {
     final SharedPreferences store;
@@ -14,6 +15,16 @@ final class Preferences {
 
     boolean armed() { return timed() && store.getBoolean("armed", false); }
 
+    // A temporary stop clears armed, never the user's choice for their next visit.
+    boolean autoOpen() { return timed() && store.getBoolean("autoOpen", false); }
+
+    // Keep explicit consent for pre-Android 11 boot starts separate from notification settings.
+    boolean bootStart() {
+        return Build.VERSION.SDK_INT < 30 && autoOpen() && store.getBoolean("bootStart", false);
+    }
+
+    boolean bootReminder() { return store.getBoolean("bootReminder", true); }
+
     void setArmed(boolean active) { store.edit().putBoolean("armed", active).apply(); }
 
     ListeningWindow window() {
@@ -23,7 +34,15 @@ final class Preferences {
     }
 
     void schedule(boolean timed, ListeningWindow window) {
+        schedule(timed, window, autoOpen(), bootStart(), bootReminder());
+    }
+
+    void schedule(boolean timed, ListeningWindow window, boolean automatic,
+                  boolean startAfterBoot, boolean remindAfterBoot) {
         store.edit().putBoolean("timed", timed).putInt("beginMinute", window.start)
+                .putBoolean("autoOpen", timed && automatic)
+                .putBoolean("bootStart", timed && automatic && Build.VERSION.SDK_INT < 30 && startAfterBoot)
+                .putBoolean("bootReminder", remindAfterBoot)
                 .putInt("endMinute", window.end).apply();
     }
 

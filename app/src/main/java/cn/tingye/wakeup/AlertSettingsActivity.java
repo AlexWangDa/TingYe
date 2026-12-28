@@ -55,7 +55,9 @@ public final class AlertSettingsActivity extends NightActivity {
             hint(access.muted ? R.string.access_muted_hint : R.string.access_microphone_hint, true);
         }
         if (!access.notifications) hint(R.string.access_notice_hint, true);
-        if (access.microphone && !access.muted && access.notifications) hint(R.string.access_ready, false);
+        if (access.microphone && !access.muted && access.notifications) {
+            hint(preferences.autoOpen() ? R.string.access_auto_ready : R.string.access_ready, false);
+        }
 
         space(body, 22);
         body.addView(heading(getString(R.string.notification_settings)));
@@ -69,6 +71,12 @@ public final class AlertSettingsActivity extends NightActivity {
         channels.addView(row(R.drawable.ic_wave, getString(R.string.listen_channel),
                 getString(access.status ? R.string.access_on : R.string.access_off),
                 v -> channel(WakeAlerts.LISTEN)), line());
+        if (preferences.timed()) {
+            divider(channels, 52);
+            channels.addView(row(R.drawable.ic_time, getString(R.string.recovery_channel),
+                    getString(access.recovery ? R.string.access_on : R.string.access_off),
+                    v -> channel(ScheduleReceiver.ID)), line());
+        }
         divider(channels, 52);
         Switch lock = toggle(R.drawable.ic_moon, getString(R.string.lock_screen_alarm), access.lockRequested);
         lock.setOnCheckedChangeListener((button, checked) -> {
@@ -87,7 +95,10 @@ public final class AlertSettingsActivity extends NightActivity {
         if (access.lockRequested && !access.fullScreen) hint(R.string.lock_no_access, true);
         hint(R.string.alert_hint, false);
         space(body, 18);
-        body.addView(button(getString(R.string.test_alert), R.drawable.ic_notice, true, v -> test()), line());
+        body.addView(button(getString(R.string.lock_test), R.drawable.ic_moon, true, v -> test(true)), line());
+        hint(R.string.lock_test_hint, false);
+        space(body, 16);
+        body.addView(button(getString(R.string.test_alert), R.drawable.ic_notice, false, v -> test(false)), line());
         hint(R.string.test_hint, false);
     }
 
@@ -148,16 +159,16 @@ public final class AlertSettingsActivity extends NightActivity {
         }
     }
 
-    private void test() {
+    private void test(boolean lockPreview) {
         MonitorService.Session session = MonitorService.active();
         if (session != null && session.mode == MonitorService.Mode.RINGING) {
             startActivity(WakeAlerts.home(this));
             return;
         }
-        if (!WakeAlerts.test(this)) {
+        if (!WakeAlerts.test(this, lockPreview)) {
             channel(WakeAlerts.ALARM);
         } else {
-            toast(getString(R.string.test_sent));
+            toast(getString(lockPreview ? R.string.lock_test_sent : R.string.test_sent));
         }
     }
 }

@@ -43,8 +43,12 @@ public final class AlarmActivity extends NightActivity {
         awake.setMinHeight(dp(70));
         body.addView(awake, line());
         space(body, 14);
-        body.addView(button(getString(session.timed ? R.string.disable_schedule : R.string.stop_listening), R.drawable.ic_stop, false,
-                v -> stop(MonitorService.STOP)), line());
+        int stop = preferences.autoOpen() ? R.string.pause_schedule
+                : session.timed ? R.string.disable_schedule : R.string.stop_listening;
+        body.addView(button(getString(stop), R.drawable.ic_stop, false, v -> {
+            if (preferences.autoOpen()) requestStop();
+            else stop(MonitorService.STOP);
+        }), line());
         space(body, 18);
         detail = centered("", 14, SUB, false);
         body.addView(detail, line());

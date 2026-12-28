@@ -18,6 +18,9 @@ public final class ScheduleActivity extends NightActivity {
     private int start;
     private int end;
     private boolean timed;
+    private boolean automatic;
+    private boolean bootStart;
+    private boolean bootReminder;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -26,12 +29,18 @@ public final class ScheduleActivity extends NightActivity {
         start = saved == null ? stored.start : saved.getInt("start");
         end = saved == null ? stored.end : saved.getInt("end");
         timed = saved == null ? preferences.timed() : saved.getBoolean("timed");
+        automatic = saved == null ? preferences.autoOpen() : saved.getBoolean("automatic");
+        bootStart = saved == null ? preferences.bootStart() : saved.getBoolean("bootStart");
+        bootReminder = saved == null ? preferences.bootReminder() : saved.getBoolean("bootReminder");
     }
 
     @Override protected void onSaveInstanceState(Bundle saved) {
         saved.putInt("start", start);
         saved.putInt("end", end);
         saved.putBoolean("timed", timed);
+        saved.putBoolean("automatic", automatic);
+        saved.putBoolean("bootStart", bootStart);
+        saved.putBoolean("bootReminder", bootReminder);
         super.onSaveInstanceState(saved);
     }
 
@@ -51,6 +60,7 @@ public final class ScheduleActivity extends NightActivity {
         card.addView(toggle, line());
         if (timed) timeControls(card);
         body.addView(card, line());
+        if (timed) automaticControls();
         space(body, 14);
         boolean same = timed && start == end;
         String explanation;
@@ -59,6 +69,8 @@ public final class ScheduleActivity extends NightActivity {
         if (same) explanation = getString(R.string.different_times);
         else if (changingMode) explanation = getString(R.string.mode_changes);
         else if (!timed) explanation = getString(R.string.manual_hint);
+        else if (automatic && !active && !ScheduleStart.paused()) explanation = getString(R.string.auto_save);
+        else if (automatic && !active) explanation = getString(bootStart ? R.string.next_open_or_boot : R.string.next_open);
         else if (active) explanation = getString(R.string.applies_immediately);
         else explanation = getString(R.string.enable_after_save);
         TextView note = paragraph(explanation);
@@ -83,8 +95,8 @@ public final class ScheduleActivity extends NightActivity {
             actions.addView(row(R.drawable.ic_power, getString(R.string.battery_settings), "", v ->
                     settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)), line());
             divider(actions, 52);
-            actions.addView(row(R.drawable.ic_notice, getString(R.string.notification_settings), "", v ->
-                    settings(Settings.ACTION_APP_NOTIFICATION_SETTINGS)), line());
+            actions.addView(row(R.drawable.ic_notice, getString(R.string.access_title), "", v ->
+                    open(AlertSettingsActivity.class)), line());
             body.addView(actions, line());
             space(body, 12);
             if (!ScheduleReceiver.precise(this)) {
@@ -93,6 +105,36 @@ public final class ScheduleActivity extends NightActivity {
             }
             body.addView(paragraph(getString(R.string.background_hint)));
         }
+    }
+
+    private void automaticControls() {
+        space(body, 14);
+        LinearLayout options = card();
+        Switch auto = toggle(R.drawable.ic_shield, getString(R.string.auto_open), automatic);
+        auto.setOnCheckedChangeListener((button, on) -> {
+            automatic = on;
+            showSettings();
+        });
+        options.addView(auto, line());
+        if (automatic) {
+            divider(options, 52);
+            boolean legacy = Build.VERSION.SDK_INT < 30;
+            Switch boot = toggle(R.drawable.ic_power, getString(legacy ? R.string.boot_start
+                    : R.string.boot_reminder), legacy ? bootStart : bootReminder);
+            boot.setOnCheckedChangeListener((button, on) -> {
+                if (legacy) bootStart = on;
+                else bootReminder = on;
+                showSettings();
+            });
+            options.addView(boot, line());
+        }
+        int message = !automatic ? R.string.auto_intro
+                : Build.VERSION.SDK_INT < 30 ? R.string.boot_start_hint
+                : bootReminder ? R.string.boot_reminder_hint : R.string.boot_off_hint;
+        TextView hint = text(getString(message), 14, SUB, false);
+        hint.setPadding(dp(17), 0, dp(17), dp(16));
+        options.addView(hint, line());
+        body.addView(options, line());
     }
 
     private void timeControls(LinearLayout card) {
@@ -163,13 +205,30 @@ public final class ScheduleActivity extends NightActivity {
 
     private void save() {
         if (start == end && timed) return;
+        if (preferences.autoOpen() && (!automatic || !timed)) {
+            dialog(getString(R.string.disable_auto_title), getString(timed
+                    ? R.string.disable_auto_hint : R.string.disable_timed_hint))
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.disable_confirm, (d, i) -> applySchedule()).show();
+            return;
+        }
+        applySchedule();
+    }
+
+    private void applySchedule() {
         ListeningWindow value = start == end ? preferences.window() : new ListeningWindow(start, end);
         boolean changedMode = preferences.timed() != timed;
+        boolean newlyAutomatic = timed && automatic && !preferences.autoOpen();
+        boolean turningOff = preferences.autoOpen() && (!timed || !automatic);
         if (changedMode) {
             if (MonitorService.active() != null) MonitorService.command(this, MonitorService.STOP);
             ScheduleReceiver.disarm(this);
+        } else if (turningOff && MonitorService.active() == null) {
+            ScheduleReceiver.disarm(this);
         }
-        preferences.schedule(timed, value);
+        preferences.schedule(timed, value, automatic, bootStart, bootReminder);
+        if (newlyAutomatic) ScheduleStart.nextVisit();
+        if (turningOff) ScheduleStart.handled();
         if (!changedMode && timed) {
             if (!MonitorService.recheckWindow() && preferences.armed()) {
                 ScheduleReceiver.schedule(this, value.now().nextChange());

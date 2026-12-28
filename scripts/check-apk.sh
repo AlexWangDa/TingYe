@@ -27,7 +27,7 @@ def check(ok, message):
 info = check_output([aapt, 'dump', 'badging', apk], text=True)
 for item in ["package: name='cn.tingye.wakeup'", "sdkVersion:'26'",
              "targetSdkVersion:'36'", "application-label:'TingYe'", "application-label-zh:'听夜'",
-             "versionCode='5'", "versionName='1.3.1'"]:
+             "versionCode='6'", "versionName='1.4.0'"]:
     check(item in info, '缺少发布标记 ' + item)
 check('application-debuggable' not in info, '发布包允许调试')
 permissions = set(re.findall(r"uses-permission[^:]*: name='([^']+)'", info))

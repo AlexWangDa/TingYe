@@ -25,6 +25,7 @@ public final class MainActivity extends MicActivity {
     private boolean built;
     private long startingUntil;
     private LevelView meter;
+    private TextView statusTitle;
     private TextView subtitle;
     private TextView count;
     private TextView warning;
@@ -33,6 +34,7 @@ public final class MainActivity extends MicActivity {
     private NotificationManager notifications;
     private WakeAlerts.Access access;
     private String displayedNote;
+    private boolean foreground;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -61,7 +63,7 @@ public final class MainActivity extends MicActivity {
         access = new WakeAlerts.Access(this);
         MonitorService.refreshControls();
         built = false;
-        if (preferences.armed() && MonitorService.active() == null) {
+        if ((preferences.armed() || preferences.autoOpen()) && MonitorService.active() == null) {
             ScheduleReceiver.updateReminderLanguage(this);
         }
         ui.removeCallbacks(update);
@@ -70,11 +72,39 @@ public final class MainActivity extends MicActivity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (ScheduleReceiver.RECOVER.equals(intent.getAction()) && preferences.armed()) {
+            ScheduleStart.nextVisit();
+        }
         // A notification tap must put the stop controls in view even after scrolling down.
         scroll.scrollTo(0, 0);
     }
 
+    @Override protected void onPostResume() {
+        super.onPostResume();
+        foreground = true;
+        tryAutomaticStart();
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && foreground) tryAutomaticStart();
+    }
+
+    private void tryAutomaticStart() {
+        if (!ScheduleStart.pending() || isFinishing() || !preferences.autoOpen()) return;
+        if (MonitorService.active() != null || SystemClock.elapsedRealtime() < startingUntil) {
+            ScheduleStart.handled();
+            return;
+        }
+        // A blocked attempt stays visible and can be retried on return from settings. Never
+        // request permissions, show a modal dialog or silently accept a hidden notification.
+        if (ScheduleStart.locked(this) || !ScheduleStart.ready(this, new WakeAlerts.Access(this))) return;
+        ScheduleStart.handled();
+        start();
+    }
+
     @Override protected void onPause() {
+        foreground = false;
         ui.removeCallbacks(update);
         super.onPause();
     }
@@ -109,6 +139,10 @@ public final class MainActivity extends MicActivity {
                 first.setEnabled(!waiting);
                 first.setAlpha(waiting ? .72f : 1f);
                 label(first, waiting ? getString(R.string.starting) : beginLabel(), R.drawable.ic_mic, INK);
+                if (preferences.autoOpen()) {
+                    statusTitle.setText(waiting ? R.string.starting : R.string.schedule_off);
+                    subtitle.setText(waiting ? Labels.window(this, preferences.window()) : getString(R.string.auto_check));
+                }
             }
             updateWarnings();
         }
@@ -117,8 +151,8 @@ public final class MainActivity extends MicActivity {
     }
 
     private void title(String title, String hint) {
-        TextView top = displayTitle(title, title.length() > (inChinese() ? 5 : 12) ? 25 : 30);
-        body.addView(top, line());
+        statusTitle = displayTitle(title, title.length() > (inChinese() ? 5 : 12) ? 25 : 30);
+        body.addView(statusTitle, line());
         space(body, 8);
         subtitle = centered(hint, 14, SUB, false);
         body.addView(subtitle, line());
@@ -132,12 +166,16 @@ public final class MainActivity extends MicActivity {
 
     private void idle() {
         setVolumeControlStream(AudioManager.USE_DEFAULT_STREAM_TYPE);
-        if (preferences.armed()) title(getString(R.string.schedule_interrupted), getString(R.string.tap_to_resume));
+        if (preferences.autoOpen()) {
+            int next = preferences.bootStart() ? R.string.next_open_or_boot : R.string.next_open;
+            title(getString(ScheduleStart.paused() ? R.string.paused_schedule : R.string.schedule_off),
+                    getString(ScheduleStart.paused() ? next : R.string.auto_check));
+        } else if (preferences.armed()) title(getString(R.string.schedule_interrupted), getString(R.string.tap_to_resume));
         else title(getString(R.string.good_night), getString(R.string.home_intro));
         first = button(beginLabel(), R.drawable.ic_mic, true, v -> requestMic(true));
         first.setTag("start");
         body.addView(first, line());
-        if (preferences.armed()) {
+        if (preferences.armed() && !preferences.autoOpen()) {
             body.addView(link(getString(R.string.cancel_schedule), 0, v -> {
                 ScheduleReceiver.disarm(this);
                 built = false;
@@ -154,7 +192,7 @@ public final class MainActivity extends MicActivity {
         warning.setMinHeight(dp(48));
         warning.setBackground(ripple(CLEAR, 16));
         warning.setOnClickListener(v -> {
-            if (alarmVolume() == 0) settings(Settings.ACTION_SOUND_SETTINGS);
+            if (alarmVolume() == 0 || dndWarning()) settings(Settings.ACTION_SOUND_SETTINGS);
             else whenIdle(ScheduleActivity.class);
         });
         body.addView(warning, line());
@@ -227,7 +265,11 @@ public final class MainActivity extends MicActivity {
 
     /** The entire time strip opens the same editor, including both endpoints. */
     private View hours(ListeningWindow window, View.OnClickListener edit) {
-        if (largeFont()) return row(R.drawable.ic_time, getString(R.string.schedule), Labels.window(this, window), edit);
+        if (largeFont()) {
+            String name = getString(R.string.schedule);
+            if (preferences.autoOpen()) name += " · " + getString(R.string.auto_badge);
+            return row(R.drawable.ic_time, name, Labels.window(this, window), edit);
+        }
         LinearLayout box = vertical();
         box.setBackground(ripple(CLEAR, 14));
         box.setPadding(dp(17), dp(15), dp(13), dp(13));
@@ -237,7 +279,9 @@ public final class MainActivity extends MicActivity {
         TextView name = text(getString(R.string.schedule), 16, TEXT, false);
         decorative(name);
         info.addView(name, weight());
-        TextView duration = text(getString(R.string.daily_duration, Labels.duration(this, window)), 13, SUB, false);
+        TextView duration = preferences.autoOpen()
+                ? text(getString(R.string.auto_badge), 13, MINT, false)
+                : text(getString(R.string.daily_duration, Labels.duration(this, window)), 13, SUB, false);
         decorative(duration);
         info.addView(duration);
         space(info, 5);
@@ -264,7 +308,9 @@ public final class MainActivity extends MicActivity {
         decorative(end);
         clocks.addView(end);
         box.addView(clocks, line());
-        asButton(box, getString(R.string.schedule_a11y, Labels.window(this, window), Labels.duration(this, window)), edit);
+        String description = getString(R.string.schedule_a11y, Labels.window(this, window), Labels.duration(this, window));
+        if (preferences.autoOpen()) description += " · " + getString(R.string.auto_badge);
+        asButton(box, description, edit);
         return box;
     }
 
@@ -281,16 +327,25 @@ public final class MainActivity extends MicActivity {
         body.addView(privacy, p);
     }
 
+    private boolean dndWarning() {
+        if (!preferences.autoOpen()) return false;
+        int filter = notifications.getCurrentInterruptionFilter();
+        return filter == NotificationManager.INTERRUPTION_FILTER_NONE
+                || filter == NotificationManager.INTERRUPTION_FILTER_PRIORITY;
+    }
+
     private void updateWarnings() {
         if (warning == null) return;
         boolean silent = alarmVolume() == 0;
+        boolean dnd = dndWarning();
         boolean inexact = shown == MonitorService.Mode.WAITING && !ScheduleReceiver.precise(this);
-        warning.setVisibility(silent || inexact ? View.VISIBLE : View.GONE);
-        String message = silent ? getString(R.string.silent_tap) : getString(R.string.late_tap);
+        warning.setVisibility(silent || dnd || inexact ? View.VISIBLE : View.GONE);
+        String message = getString(silent ? R.string.silent_tap : dnd ? R.string.check_dnd : R.string.late_tap);
         if (!warning.getText().toString().equals(message)) warning.setText(message);
     }
 
     @Override void micGranted() {
+        ScheduleStart.handled();
         if (MonitorService.active() != null) return;
         if (alarmVolume() == 0) {
             dialog(getString(R.string.zero_volume), getString(R.string.increase_volume))
@@ -324,7 +379,7 @@ public final class MainActivity extends MicActivity {
     }
 
     private void start() {
-        if (MonitorService.active() != null || isFinishing()) return;
+        if (MonitorService.active() != null || isFinishing() || SystemClock.elapsedRealtime() < startingUntil) return;
         try {
             MonitorService.command(this, MonitorService.START);
             startingUntil = SystemClock.elapsedRealtime() + 6000;
@@ -337,10 +392,11 @@ public final class MainActivity extends MicActivity {
 
     private void monitoring(MonitorService.Session session) {
         setVolumeControlStream(AudioManager.STREAM_ALARM);
-        String stop = getString(session.timed ? R.string.disable_schedule : R.string.stop_listening);
+        String stop = getString(preferences.autoOpen() ? R.string.pause_schedule
+                : session.timed ? R.string.disable_schedule : R.string.stop_listening);
         if (session.mode == MonitorService.Mode.WAITING) {
             title(getString(R.string.standby), getString(R.string.mic_off_until, ListeningWindow.time(session.window.start)));
-            first = button(stop, R.drawable.ic_stop, false, v -> MonitorService.command(this, MonitorService.STOP));
+            first = button(stop, R.drawable.ic_stop, false, v -> requestStop());
             first.setMinHeight(dp(58));
             body.addView(first, line());
             controls();
@@ -364,14 +420,13 @@ public final class MainActivity extends MicActivity {
             if (ringing) first.setMinHeight(dp(68));
             body.addView(first, line());
             space(body, 10);
-            body.addView(button(stop, R.drawable.ic_stop, false,
-                    v -> MonitorService.command(this, MonitorService.STOP)), line());
+            body.addView(button(stop, R.drawable.ic_stop, false, v -> requestStop()), line());
             space(body, 16);
             currentMusic = centered("", 14, SUB, false);
             body.addView(currentMusic, line());
             return;
         }
-        first = button(stop, R.drawable.ic_stop, false, v -> MonitorService.command(this, MonitorService.STOP));
+        first = button(stop, R.drawable.ic_stop, false, v -> requestStop());
         first.setMinHeight(dp(58));
         body.addView(first, line());
         if (access.prompt() != 0) accessPrompt();
@@ -446,8 +501,9 @@ public final class MainActivity extends MicActivity {
             displayedNote = note;
             if (warning != null) {
                 boolean silent = alarmVolume() == 0;
-                warning.setVisibility(silent ? View.VISIBLE : View.GONE);
-                if (silent) warning.setText(getString(R.string.muted_now));
+                boolean dnd = dndWarning();
+                warning.setVisibility(silent || dnd ? View.VISIBLE : View.GONE);
+                if (silent || dnd) warning.setText(silent ? R.string.muted_now : R.string.check_dnd);
             }
         }
     }

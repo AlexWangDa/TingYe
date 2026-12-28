@@ -79,6 +79,24 @@ abstract class NightActivity extends Activity {
         return "zh".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());
     }
 
+    @Override protected void onStart() {
+        super.onStart();
+        ScheduleStart.enteredPage();
+    }
+
+    @Override protected void onStop() {
+        ScheduleStart.leftPage(this);
+        super.onStop();
+    }
+
+    void requestStop() {
+        if (preferences.autoOpen()) {
+            startActivity(new Intent(this, PauseActivity.class));
+        } else {
+            MonitorService.command(this, MonitorService.STOP);
+        }
+    }
+
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         preferences = new Preferences(this);
@@ -458,8 +476,11 @@ abstract class NightActivity extends Activity {
         TextView end = text(value, 14, SUB, false);
         decorative(name);
         decorative(end);
-        if (!value.isEmpty() && (largeFont() || name.getPaint().measureText(label)
-                + end.getPaint().measureText(value) > dp(Math.min(widthDp(), 560) - 2 * gutter - 114))) {
+        if (value.isEmpty()) {
+            // Reserve space for the chevron before measuring long, large-print labels.
+            row.addView(name, weight());
+        } else if (largeFont() || name.getPaint().measureText(label)
+                + end.getPaint().measureText(value) > dp(Math.min(widthDp(), 560) - 2 * gutter - 114)) {
             LinearLayout stack = vertical();
             stack.addView(name);
             space(stack, 4);

@@ -11,13 +11,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 
-/**
- * Service loss, time changes and reboots never grant permission to open a
- * microphone. An armed but stopped schedule can only post a user reminder.
- */
+/** Restores reminders. Only Android 8–10 support a separately opted-in start at boot. */
 public final class ScheduleReceiver extends BroadcastReceiver {
     private static final int REMINDER = 37;
-    private static final String ID = "schedule_recovery";
+    static final String ID = "schedule_recovery";
+    static final String RECOVER = "cn.tingye.action.RECOVER";
     private static final String BOUNDARY = "cn.tingye.action.BOUNDARY";
 
     static boolean precise(Context context) {
@@ -60,11 +58,28 @@ public final class ScheduleReceiver extends BroadcastReceiver {
             return;
         }
         Preferences prefs = new Preferences(context);
-        if (!prefs.armed()) return;
+        boolean boot = Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction());
+        if (!prefs.armed() && !(boot && prefs.autoOpen())) return;
         if (MonitorService.recheckWindow()) return;
+        if (boot && prefs.autoOpen()) {
+            if (prefs.bootStart()) {
+                WakeAlerts.prepare(AppLanguage.localized(context));
+                if (ScheduleStart.ready(context, new WakeAlerts.Access(context))) {
+                    try {
+                        MonitorService.command(context, MonitorService.BOOT_START);
+                        return;
+                    } catch (RuntimeException restricted) {
+                        // Vendor restrictions can still block an otherwise eligible start.
+                    }
+                }
+            } else if (!prefs.bootReminder()) {
+                clearReminder(context);
+                return;
+            }
+        }
         ListeningWindow.Slot slot = prefs.window().now();
-        schedule(context, slot.nextChange());
-        if (slot.active || Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())
+        if (prefs.armed()) schedule(context, slot.nextChange());
+        if (slot.active || boot
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) {
             remind(context);
         } else {
@@ -78,7 +93,8 @@ public final class ScheduleReceiver extends BroadcastReceiver {
         for (android.service.notification.StatusBarNotification n : manager.getActiveNotifications()) {
             if (n.getId() != REMINDER) continue;
             CharSequence title = n.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE);
-            if (!context.getString(R.string.recovery_title).equals(title)) remind(context);
+            int expected = new Preferences(context).autoOpen() ? R.string.auto_recovery_title : R.string.recovery_title;
+            if (!context.getString(expected).equals(title)) remind(context);
             break;
         }
     }
@@ -90,15 +106,15 @@ public final class ScheduleReceiver extends BroadcastReceiver {
         if (!manager.areNotificationsEnabled()) return;
         manager.createNotificationChannel(new NotificationChannel(ID, context.getString(R.string.recovery_channel),
                 NotificationManager.IMPORTANCE_DEFAULT));
-        Intent show = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
-                | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+        boolean automatic = new Preferences(context).autoOpen();
+        Intent show = WakeAlerts.home(context).setAction(RECOVER);
         PendingIntent open = PendingIntent.getActivity(context, REMINDER, show,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         try {
             manager.notify(REMINDER, new Notification.Builder(context, ID)
                     .setSmallIcon(R.drawable.ic_status).setAutoCancel(true).setOnlyAlertOnce(true)
-                    .setContentTitle(context.getString(R.string.recovery_title))
-                    .setContentText(context.getString(R.string.recovery_body))
+                    .setContentTitle(context.getString(automatic ? R.string.auto_recovery_title : R.string.recovery_title))
+                    .setContentText(context.getString(automatic ? R.string.auto_recovery_body : R.string.recovery_body))
                     .setContentIntent(open).build());
         } catch (SecurityException disabled) { /* user disabled notifications */ }
     }

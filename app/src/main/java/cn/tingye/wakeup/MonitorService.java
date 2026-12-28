@@ -5,8 +5,10 @@ import android.annotation.SuppressLint;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.media.AudioManager;
@@ -22,9 +24,10 @@ import android.os.Vibrator;
 import java.lang.ref.WeakReference;
 import java.util.concurrent.TimeUnit;
 
-/** A user-started foreground session. System broadcasts never start a new recorder service. */
+/** A foreground session started by the user, or by an explicit opt-in on eligible devices. */
 public final class MonitorService extends Service implements Microphone.Listener {
     static final String START = "cn.tingye.action.START";
+    static final String BOOT_START = "cn.tingye.action.BOOT_START";
     static final String STOP = "cn.tingye.action.STOP";
     static final String QUIET = "cn.tingye.action.QUIET";
     static final String RESUME = "cn.tingye.action.RESUME";
@@ -77,7 +80,7 @@ public final class MonitorService extends Service implements Microphone.Listener
 
     static void command(Context context, String action) {
         Intent intent = new Intent(context, MonitorService.class).setAction(action);
-        if (START.equals(action)) context.startForegroundService(intent);
+        if (START.equals(action) || BOOT_START.equals(action)) context.startForegroundService(intent);
         else if (session != null) context.startService(intent);
     }
 
@@ -93,6 +96,12 @@ public final class MonitorService extends Service implements Microphone.Listener
     private PowerManager.WakeLock cpu;
     private WakePlayer player;
     private Vibrator vibration;
+    private boolean screenReceiverActive;
+    private final BroadcastReceiver screenChanges = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (session != null && session.mode == Mode.RINGING) refresh();
+        }
+    };
 
     @Override public IBinder onBind(Intent intent) { return null; }
 
@@ -131,7 +140,14 @@ public final class MonitorService extends Service implements Microphone.Listener
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? "" : intent.getAction();
-        if (START.equals(action)) {
+        if (BOOT_START.equals(action)) {
+            if (session == null) {
+                // Recheck consent and permissions at delivery, even if the receiver already did.
+                if (prefs.bootStart() && ScheduleStart.ready(this, new WakeAlerts.Access(this))) begin();
+                else stopSelf(startId);
+                if (session == null && prefs.bootStart()) ScheduleReceiver.remind(this);
+            }
+        } else if (START.equals(action)) {
             if (session == null) begin();
         } else if (session == null) {
             stopSelf(startId);
@@ -156,8 +172,7 @@ public final class MonitorService extends Service implements Microphone.Listener
         running = new WeakReference<>(this);
         try {
             Notification starting = ongoingNotification();
-            // Both types are declared while the launching activity is visible.
-            // Later ringing and re-arming stay inside this same user-started service.
+            // On Android 11+ both types are declared while the launching activity is visible.
             if (Build.VERSION.SDK_INT >= 30) {
                 startForeground(ONGOING, starting, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
                         | ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
@@ -288,6 +303,7 @@ public final class MonitorService extends Service implements Microphone.Listener
         long duration = prefs.ringSeconds() * 1000L;
         session.until = SystemClock.elapsedRealtime() + duration;
         main.postDelayed(endAlarm, duration);
+        watchScreen();
         refresh();
         if (prefs.vibrate()) vibrate();
         player = new WakePlayer(this, (message, failed) -> {
@@ -318,7 +334,25 @@ public final class MonitorService extends Service implements Microphone.Listener
         refresh();
     }
 
+    private void watchScreen() {
+        // The phone may lock or unlock while the same alarm is still playing.
+        IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(Intent.ACTION_SCREEN_ON);
+        filter.addAction(Intent.ACTION_USER_PRESENT);
+        try {
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenChanges, filter, Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(screenChanges, filter);
+            screenReceiverActive = true;
+        } catch (SecurityException restricted) {
+            // The explicit quiet action remains available even if the tap target cannot be refreshed.
+        }
+    }
+
     private void stopPlayback() {
+        if (screenReceiverActive) {
+            unregisterReceiver(screenChanges);
+            screenReceiverActive = false;
+        }
         main.removeCallbacks(endAlarm);
         if (player != null) {
             player.close();
@@ -371,6 +405,10 @@ public final class MonitorService extends Service implements Microphone.Listener
     }
 
     private Notification ongoingNotification() {
+        return ongoingNotification(false);
+    }
+
+    private Notification ongoingNotification(boolean lockedAlarm) {
         String title;
         String body;
         switch (session.mode) {
@@ -388,8 +426,8 @@ public final class MonitorService extends Service implements Microphone.Listener
                 body = labels.getString(session.message);
                 break;
             case RINGING:
-                title = labels.getString(R.string.alarm_playing);
-                body = labels.getString(R.string.listen_paused);
+                title = labels.getString(lockedAlarm ? R.string.lock_title : R.string.alarm_playing);
+                body = labels.getString(lockedAlarm ? R.string.lock_notice : R.string.listen_paused);
                 break;
             case REST:
                 title = labels.getString(R.string.music_stopped);
@@ -404,7 +442,7 @@ public final class MonitorService extends Service implements Microphone.Listener
                 .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setCategory(Notification.CATEGORY_SERVICE)
-                .setContentIntent(WakeAlerts.open(this)).setContentTitle(title).setContentText(body);
+                .setContentIntent(WakeAlerts.ringTap(this, lockedAlarm)).setContentTitle(title).setContentText(body);
         if (Build.VERSION.SDK_INT >= 31) {
             n.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         }
@@ -418,7 +456,8 @@ public final class MonitorService extends Service implements Microphone.Listener
     private void refresh() {
         if (session == null || !notices.areNotificationsEnabled()) return;
         try {
-            notices.notify(ONGOING, ongoingNotification());
+            boolean lockedAlarm = session.mode == Mode.RINGING && ScheduleStart.locked(this);
+            notices.notify(ONGOING, ongoingNotification(lockedAlarm));
             if (session.mode == Mode.RINGING) {
                 notices.cancel(WakeAlerts.TEST_ID);
                 int message = session.message;
@@ -426,7 +465,7 @@ public final class MonitorService extends Service implements Microphone.Listener
                         .getStreamVolume(AudioManager.STREAM_ALARM) == 0) {
                     message = R.string.silent_notice;
                 }
-                notices.notify(ALERT, WakeAlerts.alarm(labels, session.timed, message));
+                notices.notify(ALERT, WakeAlerts.alarm(labels, session.timed, message, lockedAlarm));
             }
         } catch (SecurityException disabled) {
             // Playback and the in-app stop button remain usable.
