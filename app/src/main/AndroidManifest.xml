@@ -36,6 +36,7 @@
         <activity android:name=".RulesActivity" android:exported="false" android:label="@string/trigger_rules" />
         <activity android:name=".MusicActivity" android:exported="false" android:label="@string/alarm_music" />
         <activity android:name=".GuideActivity" android:exported="false" android:label="@string/guide" />
+        <activity android:name=".AboutActivity" android:exported="false" android:label="@string/about_title" />
         <activity android:name=".AlertSettingsActivity" android:exported="false" android:label="@string/access_title" />
         <activity android:name=".HistoryActivity" android:exported="false" android:label="@string/history" />
         <activity android:name=".AlarmActivity" android:exported="false"

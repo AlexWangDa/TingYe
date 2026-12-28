@@ -8,9 +8,13 @@
 
 我知道，世界上还有不少人也在经历这样的夜晚。所以我把「听夜」开源了，希望它也能帮到他们，让牵挂他们的家人多一份安心。
 
-**简体中文** · [English](README.en.md) · [下载安卓安装包](https://github.com/AlexWangDa/TingYe/releases/download/v1.3.0/TingYe-1.3.0.apk) · [中文图解指南](https://github.com/AlexWangDa/TingYe/releases/download/v1.3.0/TingYe-Guide-zh-CN.pdf) · [全部版本](https://github.com/AlexWangDa/TingYe/releases)
+**纯本地运行 · 无广告 · 免费使用**
 
-听夜是一款离线的安卓夜间声音提醒工具。它在指定时段用麦克风计算音量，短时间内听到几次分开的较大声响后，播放你选的音乐。默认每天 **22:00 至次日 07:00** 监听，**10 秒内 3 次** 触发。支持 16 首内置铃声、批量导入本机音乐和无声测试。响铃时可以从通知直接停铃或打开听夜。
+声音检测和唤醒播放都在手机上完成。听夜没有联网权限，不保存或上传麦克风录音。无需注册，所有功能均可免费使用，没有内购或订阅。
+
+**简体中文** · [English](README.en.md) · [下载安卓安装包](https://github.com/AlexWangDa/TingYe/releases/download/v1.3.1/TingYe-1.3.1.apk) · [中文图解指南](https://github.com/AlexWangDa/TingYe/releases/download/v1.3.1/TingYe-Guide-zh-CN.pdf) · [全部版本](https://github.com/AlexWangDa/TingYe/releases)
+
+听夜是一款安卓夜间声音提醒工具。它在指定时段用麦克风计算音量，短时间内听到几次分开的较大声响后，播放你选的音乐。默认每天 **22:00 至次日 07:00** 监听，**10 秒内 3 次** 触发。支持 16 首内置铃声、批量导入本机音乐和无声测试。响铃时可以从通知直接停铃或打开听夜。
 
 <p>
   <img src="docs/screenshots/zh-home.png" width="31%" alt="听夜首页和夜间时段">
@@ -18,13 +22,13 @@
   <img src="docs/screenshots/zh-music.png" width="31%" alt="铃声选择、试听和导入">
 </p>
 
-适用于有麦克风和扬声器的 Android 8.0 及以上设备。应用 ID 为 `cn.tingye.wakeup`。不请求联网权限，不保存麦克风录音。
+适用于有麦克风和扬声器的 Android 8.0 及以上设备。应用 ID 为 `cn.tingye.wakeup`。
 
 ## 语言与更新
 
 - 在首页右上角点**地球图标**，选择「跟随系统」「简体中文」或「English」。听夜会记住选择。内置曲名、通知、停铃按钮和应用内指南均支持两种语言。自选文件名保持原样。
 - 默认跟随系统，中文系统显示简体中文，其他未支持的语言回退至英文。Android 13 及以上还可在系统的应用语言设置中调整。旧版安卓的桌面图标名称仍可能跟随系统。
-- 从 1.0.0、1.1.0 或 1.2.0 更新时，直接安装同一签名的 1.3.0，无需卸载。保留本机设置、记录和自选音乐。更新会中止运行中的服务。更新后请打开听夜，检查并恢复定时监听。
+- 从本仓库的旧版更新时，直接安装同一签名的 1.3.1，无需卸载。保留本机设置、记录和自选音乐。更新会中止运行中的服务。更新后请打开听夜，检查并恢复定时监听。
 
 **先确认唤醒方式适合自己。** 经常在睡眠中喊叫、很难叫醒，建议尽快到睡眠医学科评估，询问医生是否适合用声音唤醒。噩梦和夜惊可能有不同表现，若属于夜惊，强行叫醒可能使人更加不安。参见 [妙佑医疗国际的睡惊症说明](https://www.mayoclinic.org/zh-hans/diseases-conditions/sleep-terrors/symptoms-causes/syc-20353524) 和 [英国 NHS 的夜惊与噩梦指南](https://www.nhs.uk/conditions/night-terrors/)。听夜不了解睡眠状态，可能误响、漏响，也无法确认你是否醒来。请勿将它当作唯一照护或求助手段。
 
@@ -91,7 +95,7 @@
 
 ## 隐私和权限
 
-应用不请求联网权限，不含广告或分析 SDK。麦克风声音只在内存中短暂处理，不写入录音文件，不上传。用户主动导入的音乐保存在应用私有目录。在「监听记录」可以清空或关闭最近 7 次任务的本机记录。记录限起止时间、触发总数和最近 30 次触发时间、最后一次中断时间。卸载应用会移除本地设置、记录和导入副本。
+应用不含广告或分析 SDK。麦克风声音只在内存中短暂处理，不写入录音文件，不上传。用户主动导入的音乐保存在应用私有目录。在「监听记录」可以清空或关闭最近 7 次任务的本机记录。记录限起止时间、触发总数和最近 30 次触发时间、最后一次中断时间。卸载应用会移除本地设置、记录和导入副本。
 
 | 权限 | 用途 |
 | --- | --- |
@@ -124,12 +128,20 @@
 
 具体素材和验证范围见 [素材说明](docs/素材说明.md) 与 [验证记录](docs/验证记录.md)。
 
+## 关于听夜
+
+[GitHub 项目仓库](https://github.com/AlexWangDa/TingYe) · [查看「关于听夜」页面](docs/screenshots/zh-about.png)
+
+点首页左上角的月亮或「听夜」，也可以点「使用指南 → 关于」。这里显示完整的 GitHub 地址、当前版本、署名和许可。点「复制地址」可以离线复制链接。点「打开仓库」才会跳转到浏览器或 GitHub 应用，查看网页需要联网。
+
 ## 许可和署名
 
-Copyright (c) 2026 AlexWangDa。项目适用 [MIT 许可证](LICENSE)。分发软件副本或实质性部分时，请保留版权和许可声明。标题字体和 Gradle Wrapper 的许可见[第三方声明](THIRD_PARTY_NOTICES.md)。可在应用内「使用指南」底部查看署名和许可。
+Copyright (c) 2026 AlexWangDa。项目适用 [MIT 许可证](LICENSE)。分发软件副本或实质性部分时，请保留版权和许可声明。标题字体和 Gradle Wrapper 的许可见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
 ## 版本
 
-- [1.3.0](https://github.com/AlexWangDa/TingYe/releases/tag/v1.3.0) 支持切换简体中文与英文，新增应用内署名和许可页面。
+- [1.3.1](https://github.com/AlexWangDa/TingYe/releases/tag/v1.3.1) 新增「关于听夜」，说明本地处理、无广告和免费使用，可打开或复制 GitHub 地址。
+- [1.3.0](https://github.com/AlexWangDa/TingYe/releases/tag/v1.3.0) 新增权限检查、通知停铃入口、4 首原创进行曲和多选导入。
+- [1.2.0](https://github.com/AlexWangDa/TingYe/releases/tag/v1.2.0) 支持切换简体中文与英文，新增应用内署名和许可。
 - [1.1.0](https://github.com/AlexWangDa/TingYe/releases/tag/v1.1.0) 更新月夜首页、跨午夜时间轴和铃声封面。
 - [1.0.0](https://github.com/AlexWangDa/TingYe/releases/tag/v1.0.0) 首版离线检测、定时监听、音乐选择和后台通知。

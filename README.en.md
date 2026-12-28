@@ -8,9 +8,13 @@ I wanted her phone to be able to help when no one was beside her. If it heard he
 
 I know many other people around the world go through nights like these. I’ve made TingYe open source in the hope that it can help them too, and give the people who love them a little peace of mind.
 
-[简体中文](README.md) · **English** · [Download APK](https://github.com/AlexWangDa/TingYe/releases/download/v1.3.0/TingYe-1.3.0.apk) · [Illustrated guide](https://github.com/AlexWangDa/TingYe/releases/download/v1.3.0/TingYe-Guide-en.pdf) · [All releases](https://github.com/AlexWangDa/TingYe/releases)
+**Fully offline · No ads · Free to use**
 
-TingYe is an offline Android app that plays an alarm after repeated loud sounds at night. By default, it listens from **22:00 to 07:00** and plays music after **3 distinct sounds in 10 seconds**. You can change the hours, test the trigger silently and choose from 16 sounds or import multiple audio files. Tap the alarm alert to return to TingYe or silence it directly.
+Sound detection and alarm playback run entirely on your phone. TingYe has no internet permission and never saves or uploads microphone recordings. Every feature is free, with no account, in-app purchases or subscriptions.
+
+[简体中文](README.md) · **English** · [Download APK](https://github.com/AlexWangDa/TingYe/releases/download/v1.3.1/TingYe-1.3.1.apk) · [Illustrated guide](https://github.com/AlexWangDa/TingYe/releases/download/v1.3.1/TingYe-Guide-en.pdf) · [All releases](https://github.com/AlexWangDa/TingYe/releases)
+
+TingYe is an Android app that plays an alarm after repeated loud sounds at night. By default, it listens from **22:00 to 07:00** and plays music after **3 distinct sounds in 10 seconds**. You can change the hours, test the trigger silently and choose from 16 sounds or import multiple audio files. Tap the alarm alert to return to TingYe or silence it directly.
 
 <p>
   <img src="docs/screenshots/en-home.png" width="31%" alt="TingYe home and listening hours">
@@ -18,7 +22,7 @@ TingYe is an offline Android app that plays an alarm after repeated loud sounds 
   <img src="docs/screenshots/en-music.png" width="31%" alt="Alarm sound library and preview controls">
 </p>
 
-Requires Android 8.0 or later, a microphone and a working speaker. The application ID is `cn.tingye.wakeup`. TingYe has no internet permission and never saves microphone recordings.
+Requires Android 8.0 or later, a microphone and a working speaker. The application ID is `cn.tingye.wakeup`.
 
 ## Before using TingYe
 
@@ -28,11 +32,11 @@ TingYe measures sound levels. It cannot identify a speaker, a nightmare or a sle
 
 ## Install and choose a language
 
-Download **TingYe-1.3.0.apk** from the [GitHub release](https://github.com/AlexWangDa/TingYe/releases/tag/v1.3.0). On Android, open the APK and follow the installation prompts. If you granted your file manager permission to install apps, you can turn that permission off afterward.
+Download **TingYe-1.3.1.apk** from the [GitHub release](https://github.com/AlexWangDa/TingYe/releases/tag/v1.3.1). On Android, open the APK and follow the installation prompts. If you granted your file manager permission to install apps, you can turn that permission off afterward.
 
 Tap the **globe** at the top right of the home screen. Choose **System default**, **简体中文** or **English**. By default, a Chinese system uses Simplified Chinese. English is the fallback for other unsupported languages. Android 13 and later also offer a per-app language setting. On older versions, the launcher label may keep the system language.
 
-The official 1.0.0, 1.1.0, 1.2.0 and 1.3.0 packages use the same signing certificate. To keep your preferences, local history and imported sounds, install the new version directly over the old one. An update can stop the listening service. Open TingYe afterward and tap **Resume schedule** if prompted.
+The official packages through 1.3.1 use the same signing certificate. To keep your preferences, local history and imported sounds, install the new version directly over the old one. An update can stop the listening service. Open TingYe afterward and tap **Resume schedule** if prompted.
 
 ## Set up for the night
 
@@ -91,7 +95,7 @@ A user-started foreground service keeps a visible notification when notification
 
 After a restart, force-stop, update or service interruption, open the app and check its status. It can post a reminder when Android allows it. It will not silently start a new microphone service at boot. See Android’s [foreground service restrictions](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start) and [alarm scheduling guidance](https://developer.android.com/develop/background-work/services/alarms/schedule).
 
-The app handles short audio buffers in memory and does not save or upload microphone audio. There is no analytics SDK. Optional history stores start and end times, the alarm count, the most recent 30 alarm times and the last microphone interruption for up to seven sessions. Turning history off clears those entries. Uninstalling removes local settings, history and imported copies. Links in the user guide open in an external browser only when selected.
+The app handles short audio buffers in memory and does not save or upload microphone audio. There is no analytics SDK. Optional history stores start and end times, the alarm count, the most recent 30 alarm times and the last microphone interruption for up to seven sessions. Turning history off clears those entries. Uninstalling removes local settings, history and imported copies.
 
 ## Build and test
 
@@ -112,6 +116,12 @@ Optional framework tests use JDK 21 and Robolectric. Set `uiSdk` to 26, 31, 33, 
 
 The release build is unsigned unless you provide your own `TINGYE_KEYSTORE`, `TINGYE_STORE_PASS` and `TINGYE_KEY_PASS` environment variables with the alias `tingye`. A build signed with a different certificate cannot update the official releases. Keep signing keys and passwords private.
 
+## About TingYe
+
+[GitHub repository](https://github.com/AlexWangDa/TingYe) · [About screen](docs/screenshots/en-about.png)
+
+Tap the moon or **TingYe** at the top left of Home, or go to **User guide → About**. This page shows the full repository address, version, credits and licenses. **Copy link** works offline. **Open repository** launches a browser or the GitHub app. Visiting GitHub requires an internet connection.
+
 ## License
 
-Copyright (c) 2026 AlexWangDa. Distributed under the [MIT License](LICENSE). Include its copyright and permission notice with copies or substantial portions. See [third-party notices](THIRD_PARTY_NOTICES.md) for the font and Gradle Wrapper. The in-app guide includes credits and license texts.
+Copyright (c) 2026 AlexWangDa. Distributed under the [MIT License](LICENSE). Include its copyright and permission notice with copies or substantial portions. See [third-party notices](THIRD_PARTY_NOTICES.md) for the font and Gradle Wrapper.

@@ -12,7 +12,7 @@
     <string name="label_value">%1$s, %2$s</string>
     <string name="app_credit">TingYe %1$s</string>
     <string name="license_button">Open source licenses</string>
-    <string name="source_button">View source on GitHub</string>
+    <string name="source_button">Open repository</string>
     <string name="close">Close</string>
     <string name="time_left">Alarm stops in %1$d s</string>
     <string name="sensitivity_value">%1$d / 100</string>
@@ -258,9 +258,9 @@
     <string name="guide_lock_text">The home screen checks the microphone and notifications. Grant mic access while using the app. In “Access &amp; alerts”, send a test notification and choose whether to show stop controls on the lock screen. Check for “Listening” or “On standby” before locking. Calls and battery settings may interrupt listening.</string>
     <string name="guide_battery_text">Listening uses power. Allow background activity and set battery use to Unrestricted. On some phones you may need to allow auto-start or lock TingYe in recent apps. After a restart, forced stop or system shutdown of the service, open TingYe and resume its schedule.</string>
     <string name="guide_stop_text">Tap the alert to return to TingYe. Tap “I’m awake” to stop the music and resume listening in 30 seconds. Otherwise, the alarm stops at the time limit. Both the alarm and listening stop at the scheduled end time. “Disable schedule” also cancels future starts.</string>
-    <string name="guide_privacy_text">TingYe has no internet permission. It briefly processes sound in memory without saving recordings. Turn off session history in “History” if you prefer. Imported music stays in the app. Deleting its copy leaves the original file intact.</string>
+    <string name="guide_privacy_text">TingYe runs entirely on your phone. It is free to use, has no ads and does not request internet access. It processes sound briefly in memory without saving recordings. You can turn off session history. Deleting an imported copy leaves the original intact.</string>
     <string name="guide_sleep_text">If you often shout in your sleep or are hard to wake, consult a sleep specialist. Trying to wake someone during a sleep terror may increase distress. Ask whether a sound alarm is appropriate for you. TingYe can miss events or ring by mistake. It cannot guarantee you will wake up or replace professional care.</string>
-    <string name="no_browser">Open github.com/AlexWangDa/TingYe in a browser.</string>
+    <string name="no_browser">Couldn’t open the repository. Copy the link and open it in a browser.</string>
     <string name="notice_error">Could not open the license. See the source repository.</string>
     <string name="font_license">Title font license</string>
     <string name="access_title">Access &amp; alerts</string>
@@ -307,4 +307,12 @@
     <string name="batch_selected">Imported %1$d. First track selected.</string>
     <string name="batch_busy">Imported %1$d. Current sound unchanged.</string>
     <string name="batch_partial">Imported %1$d, skipped %2$d. %3$s</string>
+    <string name="about">About</string>
+    <string name="about_title">About TingYe</string>
+    <string name="about_summary">Fully offline · No ads · Free to use</string>
+    <string name="about_local">Your phone handles sound detection and alarms. TingYe never saves or uploads recordings. No account or internet access required.</string>
+    <string name="project_address">GitHub repository</string>
+    <string name="copy_url">Copy link</string>
+    <string name="url_copied">GitHub link copied.</string>
+    <string name="copy_manually">Press and hold the address to copy it manually.</string>
 </resources>

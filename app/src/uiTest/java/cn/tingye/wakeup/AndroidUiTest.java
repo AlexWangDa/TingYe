@@ -20,6 +20,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.TimePickerDialog;
 import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.net.Uri;
@@ -218,6 +219,77 @@ public class AndroidUiTest {
             assertTrue(input.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false));
             assertTrue((input.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0);
             assertNull(MonitorService.active());
+        }
+    }
+
+    @Test
+    public void aboutIsReachableFromHomeAndBothEndsOfTheGuide() {
+        try (var ac = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity home = ac.get();
+            tap(home, "关于听夜");
+            assertEquals(AboutActivity.class.getName(),
+                    shadowOf(home).getNextStartedActivity().getComponent().getClassName());
+        }
+        try (var ac = Robolectric.buildActivity(GuideActivity.class).setup()) {
+            GuideActivity guide = ac.get();
+            for (String button : List.of("关于", "关于听夜")) {
+                tap(guide, button);
+                assertEquals(AboutActivity.class.getName(),
+                        shadowOf(guide).getNextStartedActivity().getComponent().getClassName());
+            }
+        }
+        assertNull(MonitorService.active());
+    }
+
+    @Test
+    public void aboutShowsSameAddressItCopiesAndOpensOnlyOnRequest() {
+        String address = "https://github.com/AlexWangDa/TingYe";
+        Application app = RuntimeEnvironment.getApplication();
+        ClipboardManager clipboard = app.getSystemService(ClipboardManager.class);
+        clipboard.setPrimaryClip(ClipData.newPlainText("test", "unchanged"));
+        try (var ac = Robolectric.buildActivity(AboutActivity.class).setup()) {
+            AboutActivity a = ac.get();
+            assertNotNull(find(a, "纯本地运行 · 无广告 · 免费使用"));
+            assertTrue(((TextView) find(a, address)).isTextSelectable());
+            assertNotNull(find(a, "听夜 " + BuildConfig.VERSION_NAME));
+            assertNull(shadowOf(a).peekNextStartedActivity());
+            assertNull(shadowOf(a).getLastRequestedPermission());
+            assertEquals("unchanged", clipboard.getPrimaryClip().getItemAt(0).getText());
+            tap(a, "复制地址");
+            assertEquals(1, clipboard.getPrimaryClip().getItemCount());
+            assertEquals(address, clipboard.getPrimaryClip().getItemAt(0).getText());
+            assertNull(shadowOf(a).peekNextStartedActivity());
+            tap(a, "打开仓库");
+            Intent open = shadowOf(a).getNextStartedActivity();
+            assertEquals(Intent.ACTION_VIEW, open.getAction());
+            assertEquals(address, open.getDataString());
+            assertNull(open.getExtras());
+            assertNull(open.getClipData());
+            assertNull(MonitorService.active());
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h610dp-normal-port-hdpi")
+    public void aboutKeepsLinkAndLicensesUsableWithoutBrowser() {
+        Application app = RuntimeEnvironment.getApplication();
+        shadowOf(app).checkActivities(true);
+        try (var ac = Robolectric.buildActivity(AboutActivity.class).setup()) {
+            AboutActivity a = ac.get();
+            assertNotNull(find(a, "Fully offline · No ads · Free to use"));
+            tap(a, "Open repository");
+            assertEquals(a.getString(R.string.no_browser),
+                    org.robolectric.shadows.ShadowToast.getTextOfLatestToast());
+            tap(a, "Copy link");
+            assertEquals("https://github.com/AlexWangDa/TingYe",
+                    a.getSystemService(ClipboardManager.class).getPrimaryClip().getItemAt(0).getText());
+            tap(a, a.getString(R.string.font_license));
+            TextView license = ShadowDialog.getLatestDialog().findViewById(android.R.id.message);
+            assertTrue(license.getText().toString().contains("SIL OPEN FONT LICENSE"));
+            ShadowDialog.getLatestDialog().dismiss();
+            assertNull(MonitorService.active());
+        } finally {
+            shadowOf(app).checkActivities(false);
         }
     }
 
@@ -626,6 +698,13 @@ public class AndroidUiTest {
         try (var ac = Robolectric.buildActivity(GuideActivity.class).setup()) {
             GuideActivity a = ac.get();
             assertNotNull(find(a, "Sleep and safety"));
+            tap(a, "About");
+            assertEquals(AboutActivity.class.getName(),
+                    shadowOf(a).getNextStartedActivity().getComponent().getClassName());
+        }
+        try (var ac = Robolectric.buildActivity(AboutActivity.class).setup()) {
+            AboutActivity a = ac.get();
+            assertNotNull(find(a, "About TingYe"));
             assertNotNull(find(a, "© 2026 AlexWangDa"));
             tap(a, "Open source licenses");
             android.app.AlertDialog dialog = (android.app.AlertDialog) ShadowDialog.getLatestDialog();

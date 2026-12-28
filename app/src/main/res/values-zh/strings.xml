@@ -12,7 +12,7 @@
     <string name="label_value">%1$s，%2$s</string>
     <string name="app_credit">听夜 %1$s</string>
     <string name="license_button">开源许可</string>
-    <string name="source_button">GitHub 上的源码</string>
+    <string name="source_button">打开仓库</string>
     <string name="close">关闭</string>
     <string name="time_left">%1$d 秒后自动停铃</string>
     <string name="sensitivity_value">%1$d / 100</string>
@@ -256,9 +256,9 @@
     <string name="guide_lock_text">打开首页会自动检查麦克风和通知。按提示点「去设置」，麦克风选「使用应用时允许」。在「权限与通知」中发送测试通知，可选择锁屏时显示停铃页。锁屏前确认首页显示「正在监听」或「定时待机」。来电和省电策略可能打断监听。</string>
     <string name="guide_battery_text">监听会消耗电量。请允许后台运行，在手机的应用电池管理中为听夜选择不限制。部分手机还需允许自启动、在最近任务中锁定应用。重启、强行停止或系统结束服务后，请打开听夜并重新开启。</string>
     <string name="guide_stop_text">响铃时点通知正文返回听夜，或直接点「我醒了」停铃，30 秒后继续监听。无人操作时音乐会在设定时长后停止。到达定时结束时间会停止音乐和监听。「关闭定时监听」也会取消后续的自动开启。</string>
-    <string name="guide_privacy_text">听夜没有联网权限，只在内存中短暂处理声音，不保存录音。可在「监听记录」关闭时间记录。导入音乐保存在应用内，删除副本不影响手机原文件。</string>
+    <string name="guide_privacy_text">听夜纯本地运行，无广告，免费使用。应用没有联网权限，声音只在内存中短暂处理，不保存录音。可在「监听记录」关闭时间记录。导入的音乐保存在应用内，删除副本不影响手机原文件。</string>
     <string name="guide_sleep_text">频繁在睡眠中大喊、难以叫醒，建议到睡眠医学科评估。若是夜惊，强行唤醒可能加重不安。请先向医生确认音乐唤醒是否适合你。听夜可能误报或漏报，不能保证叫醒你，也不能替代医疗评估或照护。</string>
-    <string name="no_browser">请用浏览器打开 github.com/AlexWangDa/TingYe</string>
+    <string name="no_browser">无法打开仓库。请复制地址后用浏览器访问。</string>
     <string name="notice_error">无法读取许可。请查看源码仓库。</string>
     <string name="font_license">标题字体许可</string>
     <string name="access_title">权限与通知</string>
@@ -305,4 +305,12 @@
     <string name="batch_selected">已导入 %1$d 首，选用第一首</string>
     <string name="batch_busy">已导入 %1$d 首，当前音乐未变</string>
     <string name="batch_partial">已导入 %1$d 首，跳过 %2$d 首。%3$s</string>
+    <string name="about">关于</string>
+    <string name="about_title">关于听夜</string>
+    <string name="about_summary">纯本地运行 · 无广告 · 免费使用</string>
+    <string name="about_local">听夜在手机上检测声音，不保存或上传录音。\n无需注册或联网，即可使用全部功能。</string>
+    <string name="project_address">GitHub 项目地址</string>
+    <string name="copy_url">复制地址</string>
+    <string name="url_copied">已复制 GitHub 项目地址</string>
+    <string name="copy_manually">无法访问剪贴板，请长按上方地址复制。</string>
 </resources>

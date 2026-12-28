@@ -38,11 +38,17 @@ public final class MainActivity extends MicActivity {
         super.onCreate(saved);
         notifications = getSystemService(NotificationManager.class);
         lake(true);
-        toolbar.addView(brandMark(30));
-        space(toolbar, 7);
+        LinearLayout identity = horizontal();
+        identity.setMinimumHeight(dp(48));
+        identity.setBackground(ripple(CLEAR, 16));
+        identity.addView(brandMark(30));
+        space(identity, 7);
         TextView brand = displayTitle(getString(R.string.app_name), 21);
         brand.setGravity(Gravity.START);
-        toolbar.addView(brand, weight());
+        decorative(brand);
+        identity.addView(brand, weight());
+        asButton(identity, getString(R.string.about_title), v -> open(AboutActivity.class));
+        toolbar.addView(identity, weight());
         toolbar.addView(skyAction(R.drawable.ic_language, getString(R.string.change_language),
                 v -> AppLanguage.show(this)));
         toolbar.addView(skyAction(R.drawable.ic_history, getString(R.string.history), v -> open(HistoryActivity.class)));
