@@ -55,6 +55,10 @@ public final class ScheduleReceiver extends BroadcastReceiver {
     }
 
     @Override public void onReceive(Context context, Intent intent) {
+        if (WakeAlerts.DISMISS_TEST.equals(intent.getAction())) {
+            context.getSystemService(NotificationManager.class).cancel(WakeAlerts.TEST_ID);
+            return;
+        }
         Preferences prefs = new Preferences(context);
         if (!prefs.armed()) return;
         if (MonitorService.recheckWindow()) return;

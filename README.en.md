@@ -1,8 +1,16 @@
 # TingYe · 听夜
 
-[简体中文](README.md) · **English** · [Download APK](https://github.com/AlexWangDa/TingYe/releases/download/v1.2.0/TingYe-1.2.0.apk) · [Illustrated guide](https://github.com/AlexWangDa/TingYe/releases/download/v1.2.0/TingYe-Guide-en.pdf) · [All releases](https://github.com/AlexWangDa/TingYe/releases)
+I built TingYe for my mom.
 
-TingYe is an offline Android app that plays an alarm after repeated loud sounds at night. By default, it listens from **22:00 to 07:00** and plays music after **3 distinct sounds in 10 seconds**. You can change the hours, test the trigger silently and choose from 12 sounds or import your own audio.
+My mom often has nightmares that frighten her so much she cries out in her sleep. If no one is there to call out and wake her, she stays trapped in that frightening dream.
+
+I wanted her phone to be able to help when no one was beside her. If it heard her cry out several times, it could play a familiar piece of music to try to wake her.
+
+I know many other people around the world go through nights like these. I’ve made TingYe open source in the hope that it can help them too, and give the people who love them a little peace of mind.
+
+[简体中文](README.md) · **English** · [Download APK](https://github.com/AlexWangDa/TingYe/releases/download/v1.3.0/TingYe-1.3.0.apk) · [Illustrated guide](https://github.com/AlexWangDa/TingYe/releases/download/v1.3.0/TingYe-Guide-en.pdf) · [All releases](https://github.com/AlexWangDa/TingYe/releases)
+
+TingYe is an offline Android app that plays an alarm after repeated loud sounds at night. By default, it listens from **22:00 to 07:00** and plays music after **3 distinct sounds in 10 seconds**. You can change the hours, test the trigger silently and choose from 16 sounds or import multiple audio files. Tap the alarm alert to return to TingYe or silence it directly.
 
 <p>
   <img src="docs/screenshots/en-home.png" width="31%" alt="TingYe home and listening hours">
@@ -20,13 +28,15 @@ TingYe measures sound levels. It cannot identify a speaker, a nightmare or a sle
 
 ## Install and choose a language
 
-Download **TingYe-1.2.0.apk** from the [GitHub release](https://github.com/AlexWangDa/TingYe/releases/tag/v1.2.0). On Android, open the APK and follow the installation prompts. If you granted your file manager permission to install apps, you can turn that permission off afterward.
+Download **TingYe-1.3.0.apk** from the [GitHub release](https://github.com/AlexWangDa/TingYe/releases/tag/v1.3.0). On Android, open the APK and follow the installation prompts. If you granted your file manager permission to install apps, you can turn that permission off afterward.
 
 Tap the **globe** at the top right of the home screen. Choose **System default**, **简体中文** or **English**. By default, a Chinese system uses Simplified Chinese. English is the fallback for other unsupported languages. Android 13 and later also offer a per-app language setting. On older versions, the launcher label may keep the system language.
 
-The official 1.0.0, 1.1.0 and 1.2.0 packages use the same signing certificate. To keep your preferences, local history and imported sounds, install the new version directly over the old one. An update can stop the listening service. Open TingYe afterward and tap **Resume schedule** if prompted.
+The official 1.0.0, 1.1.0, 1.2.0 and 1.3.0 packages use the same signing certificate. To keep your preferences, local history and imported sounds, install the new version directly over the old one. An update can stop the listening service. Open TingYe afterward and tap **Resume schedule** if prompted.
 
 ## Set up for the night
+
+When you open the home screen, TingYe checks microphone and notification access. If prompted, tap **Settings** to review the missing permissions. Choose **While using the app** for the mic. The status refreshes when you return. Granting permission alone does not start listening.
 
 1. Open **Schedule**. Set your local start and end times, which can span midnight, and tap **Save settings**. The two times must differ.
 2. Allow notifications and background activity. Under **Schedule**, check **App battery settings**. If background processing is restricted, try Unrestricted. On Android 12 and later, use **Exact alarms** to allow alarms and reminders. Without that access the start may be delayed during sleep.
@@ -37,6 +47,20 @@ The official 1.0.0, 1.1.0 and 1.2.0 packages use the same signing certificate. T
 
 For manual use, turn off **Use daily schedule**, save and tap **Start listening**. You must stop manual listening yourself.
 
+## Stop an alarm from a notification
+
+<p>
+  <img src="docs/screenshots/en-setup.png" width="31%" alt="Permission check on the home screen">
+  <img src="docs/screenshots/en-notifications.png" width="31%" alt="Notification settings and test alert">
+  <img src="docs/screenshots/en-marches.png" width="31%" alt="Four original instrumental marches">
+</p>
+
+- On Home, tap **Access & alerts** or the **Settings** prompt. Check microphone and notification access, **Wake-up alarms** and **Listening status**. After a denial, tap that item to go to system settings.
+- Use **Send test alert** to check your banner, notification shade or lock screen within 20 seconds. Tap the alert to return home. A test uses no microphone, alarm music or full-screen controls. It leaves active listening alone.
+- During an alarm, tap the notification or **Open app** to return home. Expand the notification to tap **I’m awake** and resume listening 30 seconds later. **Disable schedule** cancels future starts. In manual mode use **Stop listening**.
+- For stop controls over the lock screen, turn on **Alarm on lock screen**. This is off by default. Android 14 and later may also ask for full-screen access. Only real alarms use this page. It does not unlock the phone.
+- For missing banners, check **Wake-up alarms**, its importance, pop-up and lock screen settings, and Do Not Disturb. TingYe can check channel importance and app permissions. Manufacturer-specific switches may be hidden from the app. See Android’s [notification channels](https://developer.android.com/develop/ui/views/notifications/channels) and [full-screen intent limits](https://source.android.com/docs/core/permissions/fsi-limits).
+
 ## How it works
 
 | Status | Meaning |
@@ -46,7 +70,7 @@ For manual use, turn off **Use daily schedule**, save and tap **Start listening*
 | Listening | The microphone is active. You can switch apps or lock the screen. |
 | Listening paused | The microphone may be muted or busy. Check access and other apps while TingYe retries. |
 | Alarm playing | Capture is paused. Tap **I’m awake** on the home screen or notification to silence the alarm. |
-| Alarm stopped | Listening resumes after 30 seconds. You can also tap **Resume now**. |
+| Alarm stopped | After automatic or manual silencing, listening resumes in 30 seconds if still within the scheduled hours. Tap **Resume now** to skip the pause. |
 | Schedule paused | The hours are saved, but the service stopped. Tap **Resume schedule**. |
 
 **Disable schedule** cancels future starts without erasing the saved hours. At the end of a scheduled window, audio playback and recording stop. You can edit alarm sounds and trigger settings when the microphone is off.
@@ -57,9 +81,9 @@ If speech, television or snoring triggers the alarm, lower sensitivity or increa
 
 ## Music
 
-There are three groups of four bundled tracks. The default is **Daybreak Piano**. Previews last up to 20 seconds. The alarm fades in over 6 seconds by default and loops for 30 seconds, 1 minute, 2 minutes or 3 minutes. Vibration is optional on supported hardware. TingYe uses the alarm volume and does not override Do Not Disturb.
+The 16 bundled tracks include acoustic instruments, nature sounds, melodies and four original marches. Try **Dawn Fanfare**, **Spring Parade**, **Horizon March** or **Morning Cadence**. The default is **Daybreak Piano**. Previews last up to 22 seconds. The alarm fades in over 6 seconds by default and loops for 30 seconds, 1 minute, 2 minutes or 3 minutes. Vibration is optional on supported hardware. TingYe uses the alarm volume and does not override Do Not Disturb.
 
-Go to **Alarm sound → Import**. Choose a supported file such as MP3, M4A, WAV or OGG, up to 100 MiB. TingYe checks it and stores a private offline copy under **Mine**. Deleting the copy leaves the original intact. If the selected file is missing or cannot play, TingYe tries **Morning Marimba**. Preview the opening of any imported track before relying on it.
+Go to **Alarm sound → Import**. Choose MP3, M4A, WAV, OGG or other supported files, up to 100 MiB each. Long-press to select several files if your picker supports it. TingYe skips unreadable files and stores private offline copies under **Mine**. When listening is idle, it selects the first successful import. Deleting the copy leaves the original intact. If the selected file is missing or cannot play, TingYe tries **Morning Marimba**. Preview the opening of any imported track before relying on it.
 
 ## Background operation and privacy
 

@@ -9,7 +9,7 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.TextView;
 
-/** Minimal lock-screen controls, opened only by tapping the alarm notification. */
+/** Minimal lock-screen controls, available only during a real alarm with user opt-in. */
 public final class AlarmActivity extends NightActivity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable tick = this::display;
@@ -48,6 +48,11 @@ public final class AlarmActivity extends NightActivity {
         space(body, 18);
         detail = centered("", 14, SUB, false);
         body.addView(detail, line());
+        space(body, 10);
+        body.addView(link(getString(R.string.open_home), R.drawable.ic_moon, v -> {
+            startActivity(WakeAlerts.home(this));
+            finish();
+        }), line());
     }
 
     private void display() {

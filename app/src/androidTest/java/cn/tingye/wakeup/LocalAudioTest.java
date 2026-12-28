@@ -47,9 +47,9 @@ public final class LocalAudioTest {
         assertEquals(PackageManager.PERMISSION_DENIED, context.checkSelfPermission("android.permission.READ_MEDIA_AUDIO"));
     }
 
-    @Test public void allTwelveTracksAreDecodableAndCanBeSelected() throws Exception {
+    @Test public void allSixteenTracksAreDecodableAndCanBeSelected() throws Exception {
         Set<String> ids = new HashSet<>();
-        int[] sections = new int[3];
+        int[] sections = new int[TrackLibrary.MINE];
         for (TrackLibrary.Track track : TrackLibrary.SOUNDS) {
             assertTrue(ids.add(track.id));
             sections[track.category]++;
@@ -62,14 +62,14 @@ public final class LocalAudioTest {
                     mp.setDataSource(file.getFileDescriptor(), file.getStartOffset(), file.getLength());
                     mp.setLooping(true);
                     mp.prepare();
-                    assertTrue(track.title(context), mp.getDuration() > 14000 && mp.getDuration() < 21000);
+                    assertTrue(track.title(context), mp.getDuration() > 14000 && mp.getDuration() < 21500);
                     assertTrue(mp.isLooping());
                 } finally { mp.release(); }
             }
             library.select(track);
             assertEquals(track.id, new TrackLibrary(context).selected().id);
         }
-        assertArrayEquals(new int[]{4,4,4}, sections);
+        assertArrayEquals(new int[]{4,4,4,4}, sections);
     }
 
     @Test public void importedCopyWorksWithoutOriginalAndDeletingRestoresBuiltIn() throws Exception {

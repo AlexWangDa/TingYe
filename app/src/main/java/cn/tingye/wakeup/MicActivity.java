@@ -27,6 +27,7 @@ abstract class MicActivity extends NightActivity {
         boolean needNotice = notifications && Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 && !preferences.store.getBoolean("askedNotice", false);
+        if (needMic) preferences.store.edit().putBoolean("askedMic", true).apply();
         if (needNotice) preferences.store.edit().putBoolean("askedNotice", true).apply();
         if (needMic && needNotice) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS}, REQUEST);

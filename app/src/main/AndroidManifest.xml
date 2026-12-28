@@ -4,6 +4,8 @@
     <uses-feature android:name="android.hardware.microphone" android:required="true" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Only for an in-progress wake-up alarm when the user enables lock-screen controls. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -34,6 +36,7 @@
         <activity android:name=".RulesActivity" android:exported="false" android:label="@string/trigger_rules" />
         <activity android:name=".MusicActivity" android:exported="false" android:label="@string/alarm_music" />
         <activity android:name=".GuideActivity" android:exported="false" android:label="@string/guide" />
+        <activity android:name=".AlertSettingsActivity" android:exported="false" android:label="@string/access_title" />
         <activity android:name=".HistoryActivity" android:exported="false" android:label="@string/history" />
         <activity android:name=".AlarmActivity" android:exported="false"
             android:excludeFromRecents="true" android:launchMode="singleTop"

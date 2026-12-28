@@ -23,6 +23,7 @@ import java.util.concurrent.Executors;
 /** File-picker imports, kept in the private, non-backed-up app directory. */
 final class TrackLibrary {
     static final ExecutorService IO = Executors.newSingleThreadExecutor();
+    static final int MINE = 4;
     static final Track DAWN = new Track("dawn", R.string.sound_dawn, R.raw.dawn, 2);
     static final Track[] SOUNDS = {
         new Track("piano", R.string.sound_piano, R.raw.piano, 0),
@@ -36,7 +37,11 @@ final class TrackLibrary {
         DAWN,
         new Track("bamboo", R.string.sound_bamboo, R.raw.bamboo, 2),
         new Track("bells", R.string.sound_bells, R.raw.bells, 2),
-        new Track("synth", R.string.sound_synth, R.raw.synth, 2)
+        new Track("synth", R.string.sound_synth, R.raw.synth, 2),
+        new Track("fanfare", R.string.sound_fanfare, R.raw.fanfare, 3),
+        new Track("spring", R.string.sound_spring, R.raw.spring, 3),
+        new Track("horizon", R.string.sound_horizon, R.raw.horizon, 3),
+        new Track("cadence", R.string.sound_cadence, R.raw.cadence, 3)
     };
     static final long MAX_BYTES = 100L * 1024 * 1024;
     private static final String SELECTED = "track";
@@ -71,7 +76,7 @@ final class TrackLibrary {
             this.titleId = 0;
             this.filename = title;
             this.file = file;
-            this.category = 3;
+            this.category = MINE;
             this.resource = 0;
         }
         boolean builtIn() { return file == null; }
@@ -122,6 +127,38 @@ final class TrackLibrary {
         tracks.sort(Comparator.comparingLong((Track t) -> t.file.lastModified()).reversed());
         tracks.addAll(0, java.util.Arrays.asList(SOUNDS));
         return tracks;
+    }
+
+    static final class ImportResult {
+        Track first;
+        int count;
+        int skipped;
+        int reason;
+        boolean selected;
+
+        String message(Context context) {
+            if (count == 0) return context.getString(reason);
+            if (skipped > 0) return context.getString(R.string.batch_partial, count, skipped, context.getString(reason));
+            if (count == 1) return context.getString(selected ? R.string.import_selected : R.string.import_busy);
+            return context.getString(selected ? R.string.batch_selected : R.string.batch_busy, count);
+        }
+    }
+
+    /** Process one document at a time so a large batch never has multiple decoders open. */
+    ImportResult importDocuments(List<Uri> documents) {
+        ImportResult result = new ImportResult();
+        for (Uri document : documents) {
+            try {
+                Track track = importDocument(document);
+                if (result.first == null) result.first = track;
+                result.count++;
+            } catch (IOException | RuntimeException e) {
+                result.skipped++;
+                if (result.reason == 0) result.reason = e instanceof ImportFailure failure
+                        ? failure.reason : R.string.import_error;
+            }
+        }
+        return result;
     }
 
     /** Called only on the serial IO executor. No broad storage permission or persistent URI grant. */

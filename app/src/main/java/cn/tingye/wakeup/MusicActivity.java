@@ -2,6 +2,7 @@ package cn.tingye.wakeup;
 
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -16,6 +17,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -23,26 +25,28 @@ import android.widget.RadioGroup;
 import android.widget.Switch;
 import android.widget.TextView;
 
-import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 public final class MusicActivity extends NightActivity {
     private static final int PICK = 62;
     private static final int[] GROUPS = {R.string.group_instruments, R.string.group_nature,
-            R.string.group_melodies, R.string.group_mine};
+            R.string.group_melodies, R.string.group_marches, R.string.group_mine};
     private static final int[] SHORT_GROUPS = {R.string.group_short_instruments,
-            R.string.group_short_nature, R.string.group_short_melodies, R.string.group_mine};
+            R.string.group_short_nature, R.string.group_short_melodies, R.string.group_short_marches,
+            R.string.group_mine};
     private static final int[] LENGTHS = {30, 60, 120, 180};
     private String[] lengthLabels;
     // Application-private, not tied to an Activity that may rotate during the copy.
     private static boolean importing;
-    private static int importResult;
-    private static boolean imported;
+    private static TrackLibrary.ImportResult importResult;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable check = this::checkState;
     private final Runnable previewDone = this::stopPreview;
     private final RadioButton[] tabs = new RadioButton[GROUPS.length];
+    private HorizontalScrollView tabScroll;
     private int group;
     private TrackLibrary library;
     private List<TrackLibrary.Track> tracks;
@@ -112,6 +116,9 @@ public final class MusicActivity extends NightActivity {
     }
 
     private void categories() {
+        tabScroll = new HorizontalScrollView(this);
+        tabScroll.setFillViewport(true);
+        tabScroll.setHorizontalScrollBarEnabled(false);
         RadioGroup groupBar = new RadioGroup(this);
         groupBar.setOrientation(RadioGroup.HORIZONTAL);
         for (int i = 0; i < tabs.length; i++) {
@@ -121,7 +128,9 @@ public final class MusicActivity extends NightActivity {
             tab.setGravity(Gravity.CENTER);
             tab.setPadding(dp(2), dp(4), dp(2), dp(4));
             tab.setMinHeight(dp(48));
-            tab.setText(largeFont() ? SHORT_GROUPS[i] : GROUPS[i]);
+            tab.setMinWidth(dp(48));
+            tab.setSingleLine(true);
+            tab.setText(largeFont() || widthDp() < 350 ? SHORT_GROUPS[i] : GROUPS[i]);
             tab.setContentDescription(getString(GROUPS[i]));
             tab.setTextSize(inChinese() ? 14 : 13);
             tab.setIncludeFontPadding(false);
@@ -134,9 +143,10 @@ public final class MusicActivity extends NightActivity {
                 }
             });
             tabs[i] = tab;
-            groupBar.addView(tab, new RadioGroup.LayoutParams(0, WRAP, 1f));
+            groupBar.addView(tab, new RadioGroup.LayoutParams(WRAP, WRAP, 1f));
         }
-        body.addView(groupBar, line());
+        tabScroll.addView(groupBar);
+        body.addView(tabScroll, line());
     }
 
     private Drawable categoryMark(boolean selected) {
@@ -174,6 +184,10 @@ public final class MusicActivity extends NightActivity {
             tabs[i].setTypeface(group == i ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
             tabs[i].setBackground(categoryMark(group == i));
         }
+        tabScroll.post(() -> {
+            RadioButton chosen = tabs[group];
+            tabScroll.scrollTo(chosen.getLeft() - (tabScroll.getWidth() - chosen.getWidth()) / 2, 0);
+        });
         listing.removeAllViews();
         int n = 0;
         for (TrackLibrary.Track t : tracks) {
@@ -254,7 +268,7 @@ public final class MusicActivity extends NightActivity {
             if (failed) stopPreview();
         });
         preview.play(track);
-        ui.postDelayed(previewDone, 20000);
+        ui.postDelayed(previewDone, 22000);
         rebuild();
     }
 
@@ -276,6 +290,7 @@ public final class MusicActivity extends NightActivity {
         stopPreview();
         Intent chooser = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*")
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try { startActivityForResult(chooser, PICK); }
         catch (ActivityNotFoundException missing) { toast(getString(R.string.picker_missing)); }
@@ -283,35 +298,37 @@ public final class MusicActivity extends NightActivity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != PICK || result != RESULT_OK || data == null || data.getData() == null || importing) return;
-        Uri uri = data.getData();
-        importOne(library, uri);
+        if (request != PICK || result != RESULT_OK || data == null || importing) return;
+        List<Uri> selected = documents(data);
+        if (!selected.isEmpty()) importFiles(library, selected);
     }
 
-    private static void importOne(TrackLibrary library, Uri uri) {
+    static List<Uri> documents(Intent data) {
+        LinkedHashSet<Uri> uris = new LinkedHashSet<>();
+        ClipData items = data.getClipData();
+        if (items != null) {
+            for (int i = 0; i < items.getItemCount(); i++) {
+                Uri uri = items.getItemAt(i).getUri();
+                if (uri != null) uris.add(uri);
+            }
+        }
+        if (data.getData() != null) uris.add(data.getData());
+        return new ArrayList<>(uris);
+    }
+
+    private static void importFiles(TrackLibrary library, List<Uri> selected) {
         importing = true;
         Handler main = new Handler(Looper.getMainLooper());
         TrackLibrary.IO.execute(() -> {
-            try {
-                TrackLibrary.Track track = library.importDocument(uri);
-                main.post(() -> {
-                    if (!MonitorService.busy()) {
-                        library.select(track);
-                        importResult = R.string.import_selected;
-                    } else {
-                        importResult = R.string.import_busy;
-                    }
-                    imported = true;
-                    importing = false;
-                });
-            } catch (IOException | RuntimeException e) {
-                int message = e instanceof TrackLibrary.ImportFailure failure
-                        ? failure.reason : R.string.import_error;
-                main.post(() -> {
-                    importResult = message;
-                    importing = false;
-                });
-            }
+            TrackLibrary.ImportResult result = library.importDocuments(selected);
+            main.post(() -> {
+                if (result.first != null && !MonitorService.busy()) {
+                    library.select(result.first);
+                    result.selected = true;
+                }
+                importResult = result;
+                importing = false;
+            });
         });
     }
 
@@ -341,18 +358,17 @@ public final class MusicActivity extends NightActivity {
             volume.setTextColor(currentVolume == 0 ? GOLD : SUB);
             ((View) volume.getParent()).setContentDescription(getString(R.string.current_volume, currentVolume));
         }
-        if (shownBusy != importing || importResult != 0) {
+        if (shownBusy != importing || importResult != null) {
             shownBusy = importing;
             label(add, getString(importing ? R.string.import_short : R.string.import_music), R.drawable.ic_import_audio, ACCENT);
             add.setEnabled(!importing);
-            if (importResult != 0) {
-                toast(getString(importResult));
-                importResult = 0;
-                if (imported) {
-                    group = 3;
+            if (importResult != null) {
+                toast(importResult.message(this));
+                if (importResult.count > 0) {
+                    group = TrackLibrary.MINE;
                     tracks = library.tracks();
-                    imported = false;
                 }
+                importResult = null;
             }
             rebuild();
         }

@@ -16,10 +16,13 @@ import android.app.AlarmManager;
 import android.app.Application;
 import android.app.Dialog;
 import android.app.Notification;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.TimePickerDialog;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import android.view.View;
@@ -196,6 +199,13 @@ public class AndroidUiTest {
             tap(a, "轻柔乐器");
             tap(a, "月光竖琴");
             assertEquals("月光竖琴", t.selected().title(a));
+            tap(a, "进行曲");
+            String[] marches = {"旭日号角", "春风列队", "山河晨行", "晨鼓轻骑"};
+            for (String title : marches) {
+                tap(a, title);
+                assertEquals(title, t.selected().title(a));
+            }
+            assertEquals("cadence", t.selected().id);
             tap(a, "6 秒渐强");
             assertFalse(new Preferences(a).gradual());
             tap(a, "我的");
@@ -205,9 +215,226 @@ public class AndroidUiTest {
             assertEquals(Intent.ACTION_OPEN_DOCUMENT, input.getAction());
             assertEquals("audio/*", input.getType());
             assertTrue(input.hasCategory(Intent.CATEGORY_OPENABLE));
+            assertTrue(input.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false));
             assertTrue((input.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0);
             assertNull(MonitorService.active());
         }
+    }
+
+    @Test
+    public void homeChecksPermissionsAgainOnReturnWithoutStartingAnything() {
+        Application app = RuntimeEnvironment.getApplication();
+        NotificationManager manager = app.getSystemService(NotificationManager.class);
+        shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS);
+        shadowOf(manager).setNotificationsEnabled(false);
+        try (var ac = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity a = ac.get();
+            assertNotNull(find(a, "麦克风和通知未开启"));
+            assertNull(shadowOf(a).getLastRequestedPermission());
+            assertNull(shadowOf(a).peekNextStartedActivity());
+            tap(a, "去设置");
+            assertEquals(AlertSettingsActivity.class.getName(),
+                    shadowOf(a).getNextStartedActivity().getComponent().getClassName());
+            ac.pause();
+            shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO);
+            ac.resume();
+            assertNotNull(find(a, "通知已关闭"));
+            ac.pause();
+            shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS);
+            shadowOf(manager).setNotificationsEnabled(true);
+            ac.resume();
+            assertNull(a.scroll.findViewWithTag("permission-prompt"));
+            assertNotNull(find(a, "权限与通知"));
+            ac.pause();
+            shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO);
+            ac.resume();
+            assertNotNull(find(a, "请允许使用麦克风"));
+            assertNull(MonitorService.active());
+        }
+    }
+
+    @Test
+    public void micSetupAsksOnlyAfterTapAndLinksToSettingsAfterDenial() {
+        Application app = RuntimeEnvironment.getApplication();
+        shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO);
+        try (var ac = Robolectric.buildActivity(AlertSettingsActivity.class).setup()) {
+            AlertSettingsActivity a = ac.get();
+            assertNull(shadowOf(a).getLastRequestedPermission());
+            tap(a, "麦克风");
+            var ask = shadowOf(a).getLastRequestedPermission();
+            assertEquals(List.of(Manifest.permission.RECORD_AUDIO), List.of(ask.requestedPermissions));
+            a.onRequestPermissionsResult(ask.requestCode, ask.requestedPermissions, new int[]{-1});
+            tap(a, "麦克风");
+            Intent settings = shadowOf(a).getNextStartedActivity();
+            assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, settings.getAction());
+            assertEquals("package:" + a.getPackageName(), settings.getDataString());
+            ac.pause();
+            shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO);
+            ac.resume();
+            assertTrue(new WakeAlerts.Access(a).microphone);
+            assertNull(MonitorService.active());
+            assertFalse(new Preferences(a).armed());
+        }
+    }
+
+    @Test
+    public void notificationPermissionAndBothChannelSettingsUseTheRightApp() {
+        Application app = RuntimeEnvironment.getApplication();
+        NotificationManager manager = app.getSystemService(NotificationManager.class);
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS);
+        shadowOf(manager).setNotificationsEnabled(false);
+        try (var ac = Robolectric.buildActivity(AlertSettingsActivity.class).setup()) {
+            AlertSettingsActivity a = ac.get();
+            tap(a, "应用通知");
+            if (Build.VERSION.SDK_INT >= 33) {
+                var ask = shadowOf(a).getLastRequestedPermission();
+                assertEquals(List.of(Manifest.permission.POST_NOTIFICATIONS), List.of(ask.requestedPermissions));
+                a.onRequestPermissionsResult(ask.requestCode, ask.requestedPermissions, new int[]{-1});
+                tap(a, "应用通知");
+            }
+            Intent settings = shadowOf(a).getNextStartedActivity();
+            assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, settings.getAction());
+            assertEquals(a.getPackageName(), settings.getStringExtra(Settings.EXTRA_APP_PACKAGE));
+            assertFalse(WakeAlerts.test(a));
+            ac.pause();
+            shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS);
+            shadowOf(manager).setNotificationsEnabled(true);
+            ac.resume();
+            for (String id : List.of(WakeAlerts.ALARM, WakeAlerts.LISTEN)) {
+                tap(a, id.equals(WakeAlerts.ALARM) ? "唤醒提醒" : "监听状态");
+                Intent channel = shadowOf(a).getNextStartedActivity();
+                assertEquals(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS, channel.getAction());
+                assertEquals(a.getPackageName(), channel.getStringExtra(Settings.EXTRA_APP_PACKAGE));
+                assertEquals(id, channel.getStringExtra(Settings.EXTRA_CHANNEL_ID));
+            }
+            assertNull(MonitorService.active());
+        }
+    }
+
+    @Test
+    public void lowImportanceAlarmIsReportedInsteadOfBeingSilentlyReplaced() {
+        Application app = RuntimeEnvironment.getApplication();
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS);
+        NotificationManager manager = app.getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(new NotificationChannel(WakeAlerts.ALARM, "alarm",
+                NotificationManager.IMPORTANCE_LOW));
+        new Preferences(app).lockScreenAlarm(true);
+        try (var ac = Robolectric.buildActivity(MainActivity.class).setup()) {
+            assertNotNull(find(ac.get(), "唤醒提醒可能不弹出"));
+            assertEquals(NotificationManager.IMPORTANCE_LOW,
+                    manager.getNotificationChannel(WakeAlerts.ALARM).getImportance());
+            assertNull(WakeAlerts.alarm(app, false, 0).fullScreenIntent);
+        }
+    }
+
+    @Test
+    public void notificationPreviewReturnsHomeWithoutChangingSessionOrSchedule() {
+        Application app = RuntimeEnvironment.getApplication();
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS);
+        Preferences prefs = new Preferences(app);
+        prefs.setArmed(true);
+        prefs.lockScreenAlarm(true);
+        NotificationManager manager = app.getSystemService(NotificationManager.class);
+        try (var ac = Robolectric.buildActivity(AlertSettingsActivity.class).setup()) {
+            AlertSettingsActivity a = ac.get();
+            tap(a, "发送测试通知");
+            Notification n = shadowOf(manager).getNotification(WakeAlerts.TEST_ID);
+            assertNotNull(n);
+            assertEquals(WakeAlerts.ALARM, n.getChannelId());
+            assertEquals(20000L, n.getTimeoutAfter());
+            assertNull(n.fullScreenIntent);
+            assertTrue((n.flags & Notification.FLAG_AUTO_CANCEL) != 0);
+            assertEquals(MainActivity.class.getName(),
+                    shadowOf(n.contentIntent).getSavedIntent().getComponent().getClassName());
+            assertEquals(1, n.actions.length);
+            Intent dismiss = shadowOf(n.actions[0].actionIntent).getSavedIntent();
+            assertEquals(WakeAlerts.DISMISS_TEST, dismiss.getAction());
+            new ScheduleReceiver().onReceive(app, dismiss);
+            assertNull(shadowOf(manager).getNotification(WakeAlerts.TEST_ID));
+            assertTrue(prefs.armed());
+            assertNull(MonitorService.active());
+        }
+    }
+
+    @Test
+    public void alarmBodyGoesHomeAndActionsSilenceOrStopWithoutATrampoline() {
+        Application app = RuntimeEnvironment.getApplication();
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS);
+        WakeAlerts.prepare(app);
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, app.getSystemService(NotificationManager.class)
+                .getNotificationChannel(WakeAlerts.ALARM).getImportance());
+        assertFalse(new Preferences(app).lockScreenAlarm());
+        Notification n = WakeAlerts.alarm(app, true, 0);
+        assertNull(n.fullScreenIntent);
+        assertEquals(Notification.CATEGORY_ALARM, n.category);
+        assertEquals(Notification.VISIBILITY_PUBLIC, n.visibility);
+        assertTrue((n.flags & Notification.FLAG_ONGOING_EVENT) != 0);
+        Intent home = shadowOf(n.contentIntent).getSavedIntent();
+        assertEquals(MainActivity.class.getName(), home.getComponent().getClassName());
+        assertTrue((home.getFlags() & Intent.FLAG_ACTIVITY_CLEAR_TOP) != 0);
+        assertEquals(3, n.actions.length);
+        assertEquals("我醒了", n.actions[0].title);
+        assertTrue(shadowOf(n.actions[0].actionIntent).isService());
+        Intent quiet = shadowOf(n.actions[0].actionIntent).getSavedIntent();
+        assertEquals(MonitorService.class.getName(), quiet.getComponent().getClassName());
+        assertEquals(MonitorService.QUIET, quiet.getAction());
+        assertEquals(n.contentIntent, n.actions[1].actionIntent);
+        assertEquals("关闭定时监听", n.actions[2].title);
+        assertEquals(MonitorService.STOP, shadowOf(n.actions[2].actionIntent).getSavedIntent().getAction());
+        assertEquals("结束监听", WakeAlerts.alarm(app, false, R.string.silent_notice).actions[2].title);
+        assertNull(MonitorService.active());
+    }
+
+    @Test
+    public void lockControlRequiresExplicitOptInAndSupportsPermissionFallback() {
+        Application app = RuntimeEnvironment.getApplication();
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS);
+        try (var ac = Robolectric.buildActivity(AlertSettingsActivity.class).setup()) {
+            AlertSettingsActivity a = ac.get();
+            assertNull(shadowOf(a).peekNextStartedActivity());
+            tap(a, "锁屏时显示停铃页");
+            assertTrue(new Preferences(a).lockScreenAlarm());
+            Notification n = WakeAlerts.alarm(a, true, 0);
+            if (Build.VERSION.SDK_INT >= 34 && !new WakeAlerts.Access(a).fullScreen) {
+                Intent i = shadowOf(a).getNextStartedActivity();
+                assertEquals(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, i.getAction());
+                assertEquals("package:" + a.getPackageName(), i.getDataString());
+                assertNull(n.fullScreenIntent);
+            } else {
+                assertNotNull(n.fullScreenIntent);
+                assertEquals(AlarmActivity.class.getName(),
+                        shadowOf(n.fullScreenIntent).getSavedIntent().getComponent().getClassName());
+            }
+            tap(a, "锁屏时显示停铃页");
+            assertNull(WakeAlerts.alarm(a, true, 0).fullScreenIntent);
+            assertNull(MonitorService.active());
+        }
+        try (var ac = Robolectric.buildActivity(AlarmActivity.class).setup()) {
+            assertTrue(ac.get().isFinishing());
+        }
+    }
+
+    @Test
+    public void multiSelectPreservesOrderAndSkipsDuplicatesAndNonUriItems() {
+        Uri a = Uri.parse("content://documents/one");
+        Uri b = Uri.parse("content://documents/two");
+        ClipData items = ClipData.newRawUri("one", a);
+        items.addItem(new ClipData.Item(b));
+        items.addItem(new ClipData.Item(a));
+        items.addItem(new ClipData.Item("no uri"));
+        Intent data = new Intent().setData(b);
+        assertEquals(List.of(b), MusicActivity.documents(data));
+        data.setClipData(items);
+        assertEquals(List.of(a, b), MusicActivity.documents(data));
+        assertTrue(MusicActivity.documents(new Intent()).isEmpty());
+        Application app = RuntimeEnvironment.getApplication();
+        TrackLibrary library = new TrackLibrary(app);
+        String previous = library.selected().id;
+        var result = library.importDocuments(List.of(Uri.parse("file:///invalid"), Uri.EMPTY));
+        assertEquals(0, result.count);
+        assertEquals(2, result.skipped);
+        assertEquals(app.getString(R.string.use_picker), result.message(app));
+        assertEquals(previous, library.selected().id);
     }
 
     @Test

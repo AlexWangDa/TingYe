@@ -31,6 +31,7 @@ public final class MainActivity extends MicActivity {
     private TextView currentMusic;
     private Button first;
     private NotificationManager notifications;
+    private WakeAlerts.Access access;
     private String displayedNote;
 
     @Override protected void onCreate(Bundle saved) {
@@ -50,12 +51,21 @@ public final class MainActivity extends MicActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        WakeAlerts.prepare(this);
+        access = new WakeAlerts.Access(this);
+        MonitorService.refreshControls();
         built = false;
         if (preferences.armed() && MonitorService.active() == null) {
             ScheduleReceiver.updateReminderLanguage(this);
         }
         ui.removeCallbacks(update);
         render();
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // A notification tap must put the stop controls in view even after scrolling down.
+        scroll.scrollTo(0, 0);
     }
 
     @Override protected void onPause() {
@@ -76,6 +86,7 @@ public final class MainActivity extends MicActivity {
             displayedNote = "";
             if (session == null) idle();
             else monitoring(session);
+            if (mode == MonitorService.Mode.RINGING) scroll.scrollTo(0, 0);
         }
         int failure = MonitorService.takeFailure();
         if (failure != 0) {
@@ -132,12 +143,12 @@ public final class MainActivity extends MicActivity {
     }
 
     private void controls() {
+        if (access.prompt() != 0) accessPrompt();
         warning = centered("", 14, GOLD, false);
         warning.setMinHeight(dp(48));
         warning.setBackground(ripple(CLEAR, 16));
         warning.setOnClickListener(v -> {
             if (alarmVolume() == 0) settings(Settings.ACTION_SOUND_SETTINGS);
-            else if (!notifications.areNotificationsEnabled()) settings(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
             else whenIdle(ScheduleActivity.class);
         });
         body.addView(warning, line());
@@ -163,6 +174,10 @@ public final class MainActivity extends MicActivity {
         divider(card, 52);
         card.addView(row(R.drawable.ic_music, getString(R.string.alarm_music), new TrackLibrary(this).selected().title(this),
                 v -> whenIdle(MusicActivity.class)), line());
+        if (access.prompt() == 0) {
+            divider(card, 52);
+            card.addView(accessRow(), line());
+        }
         Vibrator vibrator = getSystemService(Vibrator.class);
         if (vibrator != null && vibrator.hasVibrator()) {
             divider(card, 52);
@@ -172,6 +187,36 @@ public final class MainActivity extends MicActivity {
         }
         body.addView(card, line());
         privacy();
+    }
+
+    /** Promote missing settings to a single, non-blocking prompt just below the main control. */
+    private void accessPrompt() {
+        space(body, 12);
+        LinearLayout prompt = horizontal();
+        prompt.setTag("permission-prompt");
+        prompt.setPadding(dp(14), dp(10), dp(12), dp(10));
+        prompt.setMinimumHeight(dp(52));
+        prompt.setBackground(ripple(0xFF28283C, 14));
+        prompt.addView(icon(R.drawable.ic_shield, GOLD, 20));
+        space(prompt, 10);
+        String message = getString(access.prompt());
+        TextView issue = text(message, 14, GOLD, false);
+        decorative(issue);
+        prompt.addView(issue, weight());
+        space(prompt, 8);
+        TextView fix = text(getString(R.string.access_settings), 14, TEXT, true);
+        decorative(fix);
+        prompt.addView(fix);
+        space(prompt, 3);
+        prompt.addView(icon(R.drawable.ic_right, SUB, 16));
+        asButton(prompt, getString(R.string.label_value, message, getString(R.string.access_settings)),
+                v -> open(AlertSettingsActivity.class));
+        body.addView(prompt, line());
+    }
+
+    private View accessRow() {
+        return row(R.drawable.ic_notice, getString(R.string.access_title), getString(R.string.test_short),
+                v -> open(AlertSettingsActivity.class));
     }
 
     /** The entire time strip opens the same editor, including both endpoints. */
@@ -233,11 +278,9 @@ public final class MainActivity extends MicActivity {
     private void updateWarnings() {
         if (warning == null) return;
         boolean silent = alarmVolume() == 0;
-        boolean hidden = preferences.store.getBoolean("askedNotice", false) && !notifications.areNotificationsEnabled();
         boolean inexact = shown == MonitorService.Mode.WAITING && !ScheduleReceiver.precise(this);
-        warning.setVisibility(silent || hidden || inexact ? View.VISIBLE : View.GONE);
-        String message = silent ? getString(R.string.silent_tap) : hidden
-                ? getString(R.string.no_notifications_tap) : getString(R.string.late_tap);
+        warning.setVisibility(silent || inexact ? View.VISIBLE : View.GONE);
+        String message = silent ? getString(R.string.silent_tap) : getString(R.string.late_tap);
         if (!warning.getText().toString().equals(message)) warning.setText(message);
     }
 
@@ -250,7 +293,15 @@ public final class MainActivity extends MicActivity {
             return;
         }
         String caution = "";
-        if (!notifications.areNotificationsEnabled()) {
+        WakeAlerts.Access current = new WakeAlerts.Access(this);
+        if (current.muted) {
+            dialog(getString(R.string.access_muted), getString(R.string.access_muted_hint))
+                    .setPositiveButton(R.string.check_settings, (d, i) -> open(AlertSettingsActivity.class))
+                    .setNegativeButton(R.string.cancel, null).show();
+            return;
+        }
+        boolean hidden = !current.alarms || !current.status;
+        if (hidden) {
             caution = getString(R.string.check_notifications);
         }
         if (notifications.getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL) {
@@ -258,8 +309,10 @@ public final class MainActivity extends MicActivity {
         }
         if (!caution.isEmpty()) {
             dialog(getString(R.string.check_first), caution.trim())
-                    .setNegativeButton(getString(R.string.check_settings), (d, i) -> settings(!notifications.areNotificationsEnabled()
-                            ? Settings.ACTION_APP_NOTIFICATION_SETTINGS : Settings.ACTION_SOUND_SETTINGS))
+                    .setNegativeButton(getString(R.string.check_settings), (d, i) -> {
+                        if (hidden) open(AlertSettingsActivity.class);
+                        else settings(Settings.ACTION_SOUND_SETTINGS);
+                    })
                     .setPositiveButton(getString(R.string.continue_listening), (d, i) -> start()).show();
         } else start();
     }
@@ -315,6 +368,7 @@ public final class MainActivity extends MicActivity {
         first = button(stop, R.drawable.ic_stop, false, v -> MonitorService.command(this, MonitorService.STOP));
         first.setMinHeight(dp(58));
         body.addView(first, line());
+        if (access.prompt() != 0) accessPrompt();
         space(body, 22);
         if (interrupted) {
             subtitle.setTextColor(GOLD);
@@ -337,10 +391,14 @@ public final class MainActivity extends MicActivity {
             live.addView(rule, line());
             body.addView(live, line());
         }
-        if (session.timed) {
+        if (session.timed || access.prompt() == 0) {
             space(body, 14);
             LinearLayout timer = card();
-            timer.addView(hours(session.window, v -> open(ScheduleActivity.class)), line());
+            if (session.timed) timer.addView(hours(session.window, v -> open(ScheduleActivity.class)), line());
+            if (access.prompt() == 0) {
+                if (session.timed) divider(timer, 52);
+                timer.addView(accessRow(), line());
+            }
             body.addView(timer, line());
         }
         space(body, 12);

@@ -13,7 +13,9 @@ public final class TrackCover extends View {
     private static final int CREAM = 0xFFFFECC4;
     private static final int ICE = 0xFFE2EFFF;
     private static final int INK = 0xFF172343;
-    private static final int[] DURATION_SECONDS = {18, 17, 16, 18, 18, 19, 16, 18, 18, 18, 15, 16};
+    private static final int[] DURATION_SECONDS = {
+            18, 17, 16, 18, 18, 19, 16, 18, 18, 18, 15, 16, 20, 18, 21, 16
+    };
     private static final int[][] COLORS = {
             {0xFF887FCA, 0xFF283D79}, {0xFFC3756A, 0xFF562A5D},
             {0xFF8065BA, 0xFF362F72}, {0xFF37939F, 0xFF1D3764},
@@ -21,6 +23,8 @@ public final class TrackCover extends View {
             {0xFF75BFC2, 0xFF214762}, {0xFFC78CAE, 0xFF5C367C},
             {0xFFE19568, 0xFF84436F}, {0xFF789F82, 0xFF1D515E},
             {0xFF8177C8, 0xFF392B61}, {0xFF5473C4, 0xFF442968},
+            {0xFFE77C49, 0xFF81314D}, {0xFF5EBEA3, 0xFF245175},
+            {0xFFFFA875, 0xFF714472}, {0xFFD96065, 0xFF42386C},
             {0xFF6276AA, 0xFF364365}
     };
     private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -111,6 +115,10 @@ public final class TrackCover extends View {
             case "bamboo": flute(c); break;
             case "bells": bell(c); break;
             case "synth": wave(c); break;
+            case "fanfare": horn(c); break;
+            case "spring": blossom(c); break;
+            case "horizon": ridge(c); break;
+            case "cadence": drum(c); break;
             default: note(c);
         }
         c.restoreToCount(save);
@@ -287,6 +295,89 @@ public final class TrackCover extends View {
             line(c, 17 + i * 11, 50 - height, 17 + i * 11, 50 + height,
                     i < 3 ? 0xFFABBFFF : 0xFFFFC9C6, 6);
         }
+    }
+
+    private void horn(Canvas c) {
+        star(c, 22, 24, 7);
+        star(c, 83, 72, 5);
+        c.rotate(-22, 50, 50);
+        stroke(CREAM, 5);
+        c.drawRoundRect(24, 49, 61, 68, 10, 10, brush);
+        for (int i = 0; i < 3; i++) {
+            line(c, 36 + i * 8, 35, 36 + i * 8, 59, 0xFFFFCC73, 4);
+        }
+        line(c, 13, 47, 60, 47, CREAM, 7);
+        line(c, 13, 42, 13, 52, CREAM, 4);
+        path.reset();
+        path.moveTo(50, 43);
+        path.quadTo(70, 42, 79, 24);
+        path.lineTo(79, 70);
+        path.quadTo(70, 52, 50, 51);
+        fill(0xFFFFC658);
+        c.drawPath(path, brush);
+        line(c, 79, 25, 79, 69, CREAM, 5);
+    }
+
+    private void blossom(Canvas c) {
+        star(c, 77, 22, 6);
+        star(c, 23, 71, 5);
+        line(c, 45, 52, 72, 89, 0xFFE3F6C9, 4);
+        path.reset();
+        path.moveTo(61, 73);
+        path.quadTo(64, 49, 87, 54);
+        path.quadTo(82, 72, 61, 73);
+        fill(0xFFA8E6BE);
+        c.drawPath(path, brush);
+        for (int i = 0; i < 5; i++) {
+            fill(i % 2 == 0 ? 0xFFFFD9D1 : 0xFFFFB4B7);
+            c.drawOval(32, 12, 56, 47, brush);
+            c.rotate(72, 44, 41);
+        }
+        dot(c, 44, 41, 9, 0xFFFFBB3D);
+        dot(c, 42, 39, 4, CREAM);
+    }
+
+    private void ridge(Canvas c) {
+        dot(c, 64, 34, 22, 0x35FFF7B0);
+        dot(c, 64, 34, 16, CREAM);
+        line(c, 12, 28, 31, 28, CREAM, 3);
+        line(c, 22, 21, 38, 21, CREAM, 2);
+        path.reset();
+        path.moveTo(-4, 76); path.lineTo(31, 35); path.lineTo(52, 56);
+        path.lineTo(77, 42); path.lineTo(105, 58); path.lineTo(105, 105);
+        path.lineTo(-4, 105); path.close();
+        fill(0xFF67416D);
+        c.drawPath(path, brush);
+        path.reset();
+        path.moveTo(-4, 63);
+        path.cubicTo(40, 51, 62, 96, 106, 57);
+        path.lineTo(106, 105); path.lineTo(-4, 105); path.close();
+        fill(0xFF302B57);
+        c.drawPath(path, brush);
+        path.reset();
+        path.moveTo(55, 73);
+        path.cubicTo(17, 82, 71, 87, 35, 107);
+        stroke(0xFFFFCAA3, 5);
+        c.drawPath(path, brush);
+    }
+
+    private void drum(Canvas c) {
+        star(c, 49, 14, 5);
+        fill(0xFFE35951);
+        c.drawRoundRect(19, 44, 81, 79, 7, 7, brush);
+        for (int i = 0; i < 3; i++) {
+            line(c, 20 + i * 20, 51, 30 + i * 20, 75, CREAM, 3);
+            line(c, 30 + i * 20, 75, 40 + i * 20, 51, CREAM, 3);
+        }
+        line(c, 20, 78, 80, 78, 0xFFFFC466, 6);
+        fill(0xFFFFC466);
+        c.drawOval(16, 34, 84, 55, brush);
+        fill(ICE);
+        c.drawOval(18, 34, 82, 50, brush);
+        line(c, 15, 15, 41, 41, CREAM, 4);
+        line(c, 86, 15, 58, 38, CREAM, 4);
+        dot(c, 41, 41, 5, INK);
+        dot(c, 58, 38, 5, INK);
     }
 
     private void note(Canvas c) {

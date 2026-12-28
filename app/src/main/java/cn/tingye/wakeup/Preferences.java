@@ -42,6 +42,10 @@ final class Preferences {
 
     void vibrate(boolean on) { store.edit().putBoolean("vibrate", on).apply(); }
 
+    boolean lockScreenAlarm() { return store.getBoolean("lockScreenAlarm", false); }
+
+    void lockScreenAlarm(boolean on) { store.edit().putBoolean("lockScreenAlarm", on).apply(); }
+
     boolean gradual() { return store.getBoolean("gradual", true); }
 
     void gradual(boolean on) { store.edit().putBoolean("gradual", on).apply(); }

@@ -3,9 +3,7 @@ package cn.tingye.wakeup;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Notification;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -31,8 +29,6 @@ public final class MonitorService extends Service implements Microphone.Listener
     static final String QUIET = "cn.tingye.action.QUIET";
     static final String RESUME = "cn.tingye.action.RESUME";
     static final int REST_SECONDS = 30;
-    static final String CHANNEL_LISTEN = "listen";
-    static final String CHANNEL_ALARM = "alarm";
     private static final int ONGOING = 17;
     private static final int ALERT = 18;
 
@@ -111,20 +107,13 @@ public final class MonitorService extends Service implements Microphone.Listener
 
     private void prepareChannels() {
         labels = AppLanguage.localized(this);
-        NotificationChannel background = new NotificationChannel(CHANNEL_LISTEN, labels.getString(R.string.listen_channel),
-                NotificationManager.IMPORTANCE_LOW);
-        background.setDescription(labels.getString(R.string.listen_description));
-        background.setShowBadge(false);
-        background.setSound(null, null);
-        notices.createNotificationChannel(background);
-        NotificationChannel alarm = new NotificationChannel(CHANNEL_ALARM, labels.getString(R.string.alarm_channel),
-                NotificationManager.IMPORTANCE_HIGH);
-        alarm.setDescription(labels.getString(R.string.alarm_description));
-        // MediaPlayer handles the sound exactly once on the alarm stream.
-        alarm.setSound(null, null);
-        alarm.enableVibration(false);
-        alarm.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        notices.createNotificationChannel(alarm);
+        WakeAlerts.prepare(labels);
+    }
+
+    /** Restore the live controls after a notification permission change, without touching audio. */
+    static void refreshControls() {
+        MonitorService service = running.get();
+        if (service != null && session != null) service.refresh();
     }
 
     @Override public void onConfigurationChanged(android.content.res.Configuration newConfig) {
@@ -381,36 +370,6 @@ public final class MonitorService extends Service implements Microphone.Listener
         super.onDestroy();
     }
 
-    private PendingIntent button(String action) {
-        return PendingIntent.getService(this, 0, new Intent(this, MonitorService.class).setAction(action),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-    }
-
-    private PendingIntent open(boolean alarm) {
-        Intent intent = new Intent(this, alarm ? AlarmActivity.class : MainActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
-                        | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        return PendingIntent.getActivity(this, alarm ? 2 : 1, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-    }
-
-    private Notification.Action action(String label, String command) {
-        return new Notification.Action.Builder(null, label, button(command)).build();
-    }
-
-    private Notification.Builder notice(boolean alarm) {
-        Notification.Builder result = new Notification.Builder(this, alarm ? CHANNEL_ALARM : CHANNEL_LISTEN)
-                .setSmallIcon(R.drawable.ic_status).setColor(0xFF738ED8)
-                .setOngoing(true).setOnlyAlertOnce(true)
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setCategory(alarm ? Notification.CATEGORY_ALARM : Notification.CATEGORY_SERVICE)
-                .setContentIntent(open(alarm)).setShowWhen(false);
-        if (Build.VERSION.SDK_INT >= 31 && !alarm) {
-            result.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
-        }
-        return result;
-    }
-
     private Notification ongoingNotification() {
         String title;
         String body;
@@ -440,10 +399,19 @@ public final class MonitorService extends Service implements Microphone.Listener
                 title = labels.getString(R.string.connecting);
                 body = labels.getString(R.string.processed_here);
         }
-        Notification.Builder n = notice(false).setContentTitle(title).setContentText(body);
-        if (session.mode == Mode.RINGING) n.addAction(action(labels.getString(R.string.awake), QUIET));
-        if (session.mode == Mode.REST) n.addAction(action(labels.getString(R.string.resume_short), RESUME));
-        return n.addAction(action(labels.getString(session.timed ? R.string.disable_schedule : R.string.stop_listening), STOP)).build();
+        Notification.Builder n = new Notification.Builder(this, WakeAlerts.LISTEN)
+                .setSmallIcon(R.drawable.ic_status).setColor(0xFF738ED8)
+                .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .setContentIntent(WakeAlerts.open(this)).setContentTitle(title).setContentText(body);
+        if (Build.VERSION.SDK_INT >= 31) {
+            n.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        }
+        if (session.mode == Mode.RINGING) n.addAction(WakeAlerts.control(labels, R.string.awake, QUIET));
+        if (session.mode == Mode.REST) n.addAction(WakeAlerts.control(labels, R.string.resume_short, RESUME));
+        return n.addAction(WakeAlerts.control(labels,
+                session.timed ? R.string.disable_schedule : R.string.stop_listening, STOP)).build();
     }
 
     @SuppressLint("MissingPermission") // A user can disable notifications without disabling the microphone service.
@@ -452,16 +420,13 @@ public final class MonitorService extends Service implements Microphone.Listener
         try {
             notices.notify(ONGOING, ongoingNotification());
             if (session.mode == Mode.RINGING) {
-                String body = session.message == 0 ? "" : labels.getString(session.message);
-                if (body.isEmpty()) {
-                    body = getSystemService(AudioManager.class).getStreamVolume(AudioManager.STREAM_ALARM) == 0
-                            ? labels.getString(R.string.silent_notice)
-                            : labels.getString(R.string.awake_notice);
+                notices.cancel(WakeAlerts.TEST_ID);
+                int message = session.message;
+                if (message == 0 && getSystemService(AudioManager.class)
+                        .getStreamVolume(AudioManager.STREAM_ALARM) == 0) {
+                    message = R.string.silent_notice;
                 }
-                notices.notify(ALERT, notice(true).setContentTitle(labels.getString(R.string.alarm_title))
-                        .setContentText(body)
-                        .addAction(action(labels.getString(R.string.awake), QUIET))
-                        .addAction(action(labels.getString(session.timed ? R.string.disable_schedule : R.string.stop_listening), STOP)).build());
+                notices.notify(ALERT, WakeAlerts.alarm(labels, session.timed, message));
             }
         } catch (SecurityException disabled) {
             // Playback and the in-app stop button remain usable.
